@@ -48,8 +48,8 @@
     const now=Date.now(),list=items.filter(i=>filter==='all'||pendingNow(i,now));
     for(const b of document.querySelectorAll('.cr-filters button'))b.setAttribute('aria-pressed',String(b.dataset.filter===filter));
     const groups=filter==='all'?[['ทั้งหมด',list]]:[
-      ['เลยกำหนด (สัปดาห์นี้–สัปดาห์ก่อน)',list.filter(i=>i.due&&Date.parse(i.due)<now)],
       ['ต้องส่ง',list.filter(i=>i.due&&Date.parse(i.due)>=now)],
+      ['เลยกำหนด (สัปดาห์นี้–สัปดาห์ก่อน)',list.filter(i=>i.due&&Date.parse(i.due)<now)],
       ['ไม่มีกำหนดส่ง',list.filter(i=>!i.due)],
     ];
     const byDue=(a,b)=>(a.due?Date.parse(a.due):Infinity)-(b.due?Date.parse(b.due):Infinity)||a.course.localeCompare(b.course,'th');
