@@ -24,7 +24,7 @@
   // The engine DEFAULTS keep each new effect off, matching earlier output.
   // Calibrated on a real GoodNotes worksheet: ink ≈16% of body height, letters
   // ≈0.76 body heights wide, upright on average with words leaning both ways.
-  const STYLE={weight:1.7,spacing:2,wordGap:55,drift:100,slant:0,lean:50,ascender:45,narrow:60,englishMess:100,englishExtra:0};
+  const STYLE={weight:1.7,spacing:1,wordGap:55,drift:100,slant:0,lean:50,ascender:45,narrow:80,englishMess:100,englishExtra:0};
   const TALL_HEADS=new Set(Array.from('ไใโ')),TALL_TAILS=new Set(Array.from('ปฝฟ'));
   const STRETCHED=new WeakMap();
   // Lengthen ink above the body top (y < h-13), as people exaggerate the
@@ -217,7 +217,7 @@
     if(cfg.narrow&&!token.math&&!token.script&&/[ก-๙0-9]/u.test(display)){
       // Letters taken from real pen strokes are already narrow: only vary them.
       const k=cfg.narrow/100,natural=parts.some(p=>p.role==='base'&&p.g?.natural);
-      const c=Math.round(((natural?1:1-.38*k)+(hash(cfg.seed,index+1201)-.5)*.24*k)*40)/40;
+      const c=Math.round(((natural?1:1-.5*k)+(hash(cfg.seed,index+1201)-.5)*.24*k)*40)/40;
       for(const p of parts){p.x*=c;if(p.g)p.g=narrowGlyph(p.g,c);}
       cursor*=c;
     }
