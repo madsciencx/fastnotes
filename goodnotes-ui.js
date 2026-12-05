@@ -91,7 +91,6 @@
     $('gnUndo').disabled=!h||$(h[0]).disabled;$('gnRedo').disabled=!h||$(h[1]).disabled;
     const w=Number($('weight').value);
     weights.forEach(b=>b.classList.toggle('active',Math.abs(Number(b.dataset.weight)-w)<0.03));
-    $('docTabTitle').textContent=$('activeDocumentTitle').textContent;
     body.classList.toggle('gn-sidebar-open',$('sidebarToggle').getAttribute('aria-expanded')==='true');
   }
   let queued=false;

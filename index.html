@@ -2,34 +2,34 @@
 <html lang="th">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#33435f">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap">
   <title>Handwriting Studio</title>
   <meta name="description" content="พิมพ์ด้วยลายมือของคุณ ปรับน้ำหนักเส้นและแนวขึ้นลงรายบรรทัด แล้วส่งออกเป็น PDF หรือภาพ">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%2333435f'/%3E%3Cpath d='M14 42Q22 18 32 33T52 22M13 49Q30 39 51 45' fill='none' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css?v=learning-hub1">
   <script defer src="science.js?v=numeric-punctuation1"></script><script defer src="engine.js?v=aa2"></script><script defer src="element-model.js"></script><script defer src="vector-ink.js?v=1"></script><script defer src="export.js?v=smooth-vector1"></script><script defer src="pdf-model.js?v=pages1"></script><script defer src="preferences.js?v=drift1"></script><script defer src="answer-lines.js?v=pale-rules1"></script><script defer src="vendor/tesseract/tesseract.min.js"></script><script defer src="questions.js?v=pale-rules1"></script><script defer src="vendor/pdf-lib/pdf-lib.min.js"></script><script defer src="image-document.js?v=speed-select2"></script><script defer src="table-answers.js?v=table4"></script><script defer src="preview-text.js?v=tap1"></script><script defer src="identity-fields.js?v=name-space1"></script><script defer src="pdf-editor.js?v=tap2"></script><script defer src="element-editor.js?v=lasso1"></script><script defer src="answer-panel.js?v=pages1"></script><script defer src="highlighter.js?v=pages1"></script><script defer src="app.js?v=ai1"></script>
-  <script defer src="workspace-ui.js?v=pages1"></script><script defer src="goodnotes-ui.js?v=pages2"></script><script defer src="page-overview.js?v=1"></script>
+  <script defer src="workspace-ui.js?v=clean1"></script><script defer src="goodnotes-ui.js?v=clean1"></script><script defer src="page-overview.js?v=1"></script><script defer src="classroom.js?v=1"></script>
   <link rel="stylesheet" href="highlighter.css?v=1">
-  <link rel="stylesheet" href="goodnotes-ui.css?v=tap1">
+  <link rel="stylesheet" href="goodnotes-ui.css?v=clean3">
 </head>
 <body>
   <!-- Row 1 · navigation bar -->
   <header class="topbar gn-nav">
     <div class="gn-nav-side">
       <button id="pagesButton" class="gn-icon" aria-haspopup="dialog" aria-controls="pageOverview" aria-expanded="false" title="ดูทุกหน้า · เลือกส่งออกหรือลบ"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></button>
-      <button id="sidebarToggle" class="gn-icon" aria-controls="workspaceSidebar" aria-expanded="true" title="แผงคำตอบและ AI"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15M5.5 8h2m-2 3h2"/></svg></button>
+      <button id="sidebarToggle" class="gn-icon" aria-controls="workspaceSidebar" aria-expanded="false" title="แผงคำตอบและ AI"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15M5.5 8h2m-2 3h2"/></svg></button>
       <button id="shareButton" class="gn-icon" aria-haspopup="dialog" aria-controls="sharePopover" aria-expanded="false" title="แชร์และส่งออก"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5m-4 4 4-4 4 4M7 10.5H5.5v10h13v-10H17"/></svg></button>
     </div>
     <div class="topnote gn-title"><strong id="activeDocumentTitle">กระดาษเปล่า</strong><span id="workflowProgress">พร้อมเขียน</span></div>
     <div class="gn-nav-side gn-nav-right">
       <button id="gnUndo" class="gn-icon" aria-label="ย้อนกลับ" title="ย้อนกลับ" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
       <button id="gnRedo" class="gn-icon" aria-label="ทำซ้ำ" title="ทำซ้ำ" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5m5 5H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+      <button id="classroomButton" class="gn-icon gn-classroom" aria-haspopup="dialog" aria-controls="classroomDialog" title="นำเข้างานจาก Google Classroom"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="10.5" r="2.2"/><path d="M8 16.5c.8-1.8 2.2-2.6 4-2.6s3.2.8 4 2.6"/></svg><span>Classroom</span></button>
       <button id="uploadPdf" class="gn-icon open-document" aria-label="เปิด PDF หรือภาพ" title="เปิด PDF หรือภาพ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8zM14 3v5h5M12 11v6m-3-3h6"/></svg></button>
     </div>
   </header>
-
-  <!-- Row 2 · document tabs -->
-  <div class="gn-tabs" aria-hidden="true"><div class="gn-tab active"><span class="gn-tab-x">×</span><span id="docTabTitle">กระดาษเปล่า</span></div></div>
 
   <!-- Row 3 · tools -->
   <div class="gn-tools canvas-toolbar" role="toolbar" aria-label="เครื่องมือ">
@@ -112,16 +112,17 @@
       <span id="sourceCount" hidden></span><button id="previewToggle" hidden>ดูหน้ากระดาษ</button>
     </aside>
     <section class="preview-area" aria-label="หน้ากระดาษ">
-      <div id="quickFormat" class="quick-format" aria-label="ปรับข้อความที่เลือก">
-        <span id="selectionContext" class="selection-context">ข้อความบนกระดาษ</span>
-        <label>ขนาด <input id="quickSize" type="number" min="4" max="64" step="0.5" aria-label="ขนาดตัวอักษรที่เลือก"></label>
-        <label>หนา <input id="quickWeight" type="number" min="0.5" max="3.5" step="0.05" aria-label="ความหนาเส้นที่เลือก"></label>
-        <label>บรรทัด <input id="quickLineHeight" type="number" min="0.8" max="10" step="0.05" aria-label="ระยะบรรทัดที่เลือก"></label>
-        <button id="applyPreference" class="gn-chip primary" disabled>ใช้ค่าลายมือ</button><div id="quickBoxActions"><div class="box-actions"><button id="fitBox" class="gn-chip">พอดีข้อความ</button><button id="duplicateBox" class="gn-chip">ทำสำเนา</button><button id="deleteBox" class="gn-chip danger">ลบกล่อง</button></div></div>
-      </div>
       <div id="notice" class="notice" hidden></div>
       <div class="paper-scroll" id="paperScroll"><div class="page-stack" id="pages"><div class="loading">กำลังเตรียมลายมือของคุณ…</div></div></div>
       <footer class="preview-footer gn-pill">
+        <div id="quickFormat" class="quick-format" aria-label="ปรับข้อความที่เลือก">
+          <span id="selectionContext" class="selection-context">ข้อความบนกระดาษ</span>
+          <label>ขนาด <input id="quickSize" type="number" min="4" max="64" step="0.5" aria-label="ขนาดตัวอักษรที่เลือก"></label>
+          <label>หนา <input id="quickWeight" type="number" min="0.5" max="3.5" step="0.05" aria-label="ความหนาเส้นที่เลือก"></label>
+          <label>บรรทัด <input id="quickLineHeight" type="number" min="0.8" max="10" step="0.05" aria-label="ระยะบรรทัดที่เลือก"></label>
+          <button id="applyPreference" class="gn-chip primary" disabled>ใช้ค่าลายมือ</button><div id="quickBoxActions"><div class="box-actions"><button id="fitBox" class="gn-chip">พอดีข้อความ</button><button id="duplicateBox" class="gn-chip">ทำสำเนา</button><button id="deleteBox" class="gn-chip danger">ลบกล่อง</button></div></div>
+        </div>
+        <span class="gn-spacer"></span>
         <div id="answerNavigation" hidden><button id="previousAnswer" class="gn-pill-btn" aria-label="ข้อก่อน">‹ ข้อ</button><button id="nextAnswer" class="gn-pill-btn" aria-label="ข้อถัดไป">ข้อ ›</button><span class="gn-pill-sep"></span></div>
         <div class="page-navigation"><button id="previousPage" class="gn-pill-btn" aria-label="หน้าก่อนหน้า">‹</button><label for="pdfPageSelect"><span class="gn-sr">หน้า</span><select id="pdfPageSelect" aria-label="หน้าเอกสาร"></select></label><button id="nextPage" class="gn-pill-btn" aria-label="หน้าถัดไป">›</button></div>
         <span class="gn-pill-sep"></span>
@@ -212,6 +213,29 @@
   </section>
   <dialog id="deletePagesDialog" aria-labelledby="deletePagesTitle"><h2 id="deletePagesTitle">ลบหน้า?</h2><p id="deletePagesSummary"></p><div class="export-actions"><button id="cancelDeletePages" class="button secondary" autofocus>ยกเลิก</button><button id="confirmDeletePages" class="button secondary danger">ลบ</button></div></dialog>
   <dialog id="newBlankDialog" aria-labelledby="newBlankTitle"><h2 id="newBlankTitle">เริ่มกระดาษเปล่าใหม่?</h2><p>ข้อความ ไฮไลต์ และหน้าที่เปิดอยู่จะถูกแทนที่ หากต้องการเก็บงาน ให้ยกเลิกแล้วส่งออกก่อน</p><div class="export-actions"><button id="cancelNewBlank" class="button secondary" autofocus>ยกเลิก</button><button id="confirmNewBlank" class="button secondary danger">เริ่มใหม่</button></div></dialog>
+  <dialog id="classroomDialog" aria-labelledby="classroomTitle">
+    <header class="cr-head"><h2 id="classroomTitle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="10.5" r="2.2"/><path d="M8 16.5c.8-1.8 2.2-2.6 4-2.6s3.2.8 4 2.6"/></svg>งานจาก Google Classroom</h2>
+      <button id="classroomRefresh" class="gn-chip" hidden>รีเฟรช</button><button id="classroomSettings" class="gn-chip" hidden>ตั้งค่า</button><button id="classroomClose" class="gn-chip">ปิด</button></header>
+    <div class="cr-body">
+      <section id="classroomSetup" class="cr-setup" hidden>
+        <p class="cr-status">เชื่อมครั้งเดียวต่อเครื่อง ใช้ Apps Script ในบัญชีโรงเรียนของคุณเอง (แบบเดียวกับตัวแจ้งเตือน LINE) ไฟล์ไม่ผ่านเซิร์ฟเวอร์อื่น</p>
+        <ol>
+          <li>สร้างโปรเจกต์ใหม่ที่ <a href="https://script.google.com" target="_blank" rel="noopener">script.google.com</a> แล้ววางโค้ดตาม <a href="https://github.com/physicslocal/fastnotes/tree/main/classroom-bridge" target="_blank" rel="noopener">คู่มือ classroom-bridge</a></li>
+          <li>รันฟังก์ชัน <code>setupKey</code> แล้วคัดลอกรหัสจาก Log</li>
+          <li>Deploy → Web app (Execute as: Me · Who has access: Anyone) แล้วคัดลอก URL ที่ลงท้าย <code>/exec</code></li>
+        </ol>
+        <label for="classroomUrl">Web app URL</label><input id="classroomUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
+        <label for="classroomKey">รหัสจาก setupKey</label><input id="classroomKey" type="password" autocomplete="off" spellcheck="false">
+        <p id="classroomSetupStatus" class="cr-status" role="status"></p>
+        <div class="cr-actions"><button id="classroomForget" class="button secondary danger" hidden>ลบการเชื่อมต่อ</button><button id="classroomSave" class="button primary">เชื่อมต่อ</button></div>
+      </section>
+      <section id="classroomList" hidden>
+        <p id="classroomStatus" class="cr-status" role="status"></p>
+        <div class="cr-filters" role="group" aria-label="แสดงงาน"><button data-filter="todo" aria-pressed="true">ยังไม่ส่ง</button><button data-filter="all" aria-pressed="false">ทั้งหมด</button></div>
+        <div id="classroomItems"></div>
+      </section>
+    </div>
+  </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="answerSearchDialog" aria-labelledby="answerSearchTitle" aria-describedby="answerSearchSummary">
     <h2 id="answerSearchTitle">ค้นหาเส้นคำตอบ</h2><p id="answerSearchSummary"></p>

@@ -4,7 +4,7 @@
   const tabs=[...document.querySelectorAll('.workspace-tabs [role="tab"]')];
   const mobile=root.matchMedia('(max-width: 760px)');
   const scrollPositions=new Map();
-  let panel='work',open=!mobile.matches,answerSignature='',pageSignature='',currentPage=0,scrollQueued=false,lastDocument=null,lastFile=null;
+  let panel='work',open=false,answerSignature='',pageSignature='',currentPage=0,scrollQueued=false,lastDocument=null,lastFile=null;
   const answers=()=>{const boxes=new Map((root.PDFEditor?.boxes||[]).map(box=>[box.id,box]));return [...$('questionAnswerList').children].map(node=>boxes.get(node.dataset.answerId)).filter(Boolean);};
   function showSidebar(value=true,returnFocus=false){
     open=value;document.body.classList.toggle('panel-collapsed',!open);
@@ -35,7 +35,7 @@
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&mobile.matches&&open&&!document.querySelector('dialog[open]'))showSidebar(false,true);
   });
-  mobile.addEventListener('change',()=>showSidebar(!mobile.matches));
+  mobile.addEventListener('change',()=>{if(mobile.matches)showSidebar(false);});
   const quickFields=[['quickSize','size'],['quickWeight','weight'],['quickLineHeight','lineHeight']];
   for(const [id,sourceId] of quickFields){
     const quick=$(id),source=$(sourceId);
@@ -109,7 +109,7 @@
     const list=active?answers():[],completed=list.filter(b=>b.text.trim()).length;
     if(active&&lastDocument!==editor.documentRevision){
       const opened=lastDocument===null||editor.kind!=='blank'&&editor.filename!==lastFile;lastDocument=editor.documentRevision;
-      if(opened&&editor.kind!=='blank')showPanel('work',true);lastFile=editor.kind==='blank'?null:editor.filename;
+      if(opened&&editor.kind!=='blank')showPanel('work');lastFile=editor.kind==='blank'?null:editor.filename;
     }
     $('activeDocumentTitle').textContent=active?editor.filename:'กระดาษเปล่า';
     $('activeDocumentTitle').title=$('activeDocumentTitle').textContent;
