@@ -4,8 +4,27 @@
 (function(root){
   'use strict';
   const $=id=>document.getElementById(id);
-  const STORE='fastnotes.classroom.v1';
-  let items=[],filter='todo',loading=false;
+  const STORE='fastnotes.classroom.v1',LIST='fastnotes.classroom.list.v1';
+  const FRESH_MS=2*60*1000,PREFETCH_MS=10*60*1000,FILE_TTL=3*864e5,FILE_KEEP=12;
+  let items=[],filter='todo',loading=null,fetchedAt=0;
+
+  // Last list shown, kept on this device so the dialog opens instantly while a fresh copy loads.
+  function readList(){try{const v=JSON.parse(root.localStorage.getItem(LIST));if(v&&Array.isArray(v.items)&&Number.isFinite(v.at))return v;}catch{}return null;}
+  function writeList(value){try{root.localStorage.setItem(LIST,JSON.stringify(value));}catch{}}
+  {const cached=readList();if(cached){items=cached.items;fetchedAt=cached.at;}}
+
+  // Opened worksheets (not your own editable copies) are kept for a few days in IndexedDB, so opening one again needs no download.
+  let dbPromise=null;
+  function db(){
+    if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{if(!root.indexedDB){reject(Error('no idb'));return;}const r=root.indexedDB.open('fastnotes-classroom',1);r.onupgradeneeded=()=>r.result.createObjectStore('files',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);}).catch(e=>{dbPromise=null;throw e;});
+    return dbPromise;
+  }
+  function tx(mode,run){return db().then(d=>new Promise((resolve,reject)=>{const t=d.transaction('files',mode),store=t.objectStore('files');let out;Promise.resolve(run(store,v=>{out=v;})).catch(reject);t.oncomplete=()=>resolve(out);t.onerror=t.onabort=()=>reject(t.error);}));}
+  const cachedFile=id=>tx('readonly',(store,done)=>{const r=store.get(id);r.onsuccess=()=>{const v=r.result;done(v&&Date.now()-v.at<FILE_TTL?v:null);};}).catch(()=>null);
+  function keepFile(entry){
+    return tx('readwrite',store=>{store.put(entry);const all=store.getAll();all.onsuccess=()=>{const old=all.result.sort((a,b)=>b.at-a.at).filter((v,i)=>i>=FILE_KEEP||Date.now()-v.at>=FILE_TTL);for(const v of old)store.delete(v.id);};}).catch(()=>{});
+  }
+  function forgetFiles(){return tx('readwrite',store=>{store.clear();}).catch(()=>{});}
 
   function settings(){try{const s=JSON.parse(root.localStorage.getItem(STORE))||{};return {url:typeof s.url==='string'?s.url:'',key:typeof s.key==='string'?s.key:''};}catch{return {url:'',key:''};}}
   function saveSettings(value){try{root.localStorage.setItem(STORE,JSON.stringify(value));}catch{}}
@@ -14,9 +33,10 @@
   // Apps Script answers a text/plain POST (no CORS preflight) through a redirect that allows any origin.
   async function call(body,config=settings()){
     if(!validUrl(config.url))throw Error('ยังไม่ได้ตั้งค่า Web app URL');
-    let response;
-    try{response=await fetch(config.url,{method:'POST',body:JSON.stringify({...body,key:config.key}),redirect:'follow',credentials:'omit'});}
-    catch{throw Error('เชื่อมต่อไม่ได้ · เช็กอินเทอร์เน็ต และว่า Deploy แบบ Anyone แล้ว');}
+    let response;const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),90000);
+    try{response=await fetch(config.url,{method:'POST',body:JSON.stringify({...body,key:config.key}),redirect:'follow',credentials:'omit',signal:abort.signal});}
+    catch{clearTimeout(timer);throw Error(abort.signal.aborted?'Classroom ตอบช้าเกินไป ลองใหม่อีกครั้ง':'เชื่อมต่อไม่ได้ · เช็กอินเทอร์เน็ต และว่า Deploy แบบ Anyone แล้ว');}
+    clearTimeout(timer);
     const text=await response.text();let data;
     try{data=JSON.parse(text);}catch{throw Error(response.ok?'Web app ตอบกลับไม่ถูกต้อง · เช็กว่า URL ลงท้าย /exec':`Web app ตอบกลับ ${response.status}`);}
     if(!data.ok)throw Error(data.error||'Classroom ตอบกลับว่าไม่สำเร็จ');
@@ -81,27 +101,40 @@
     $('classroomItems').replaceChildren(...nodes);
   }
 
-  async function refresh(){
-    if(loading)return;loading=true;$('classroomRefresh').disabled=true;status('กำลังดึงงานจาก Classroom…');
-    try{
-      const data=await call({action:'list'});items=Array.isArray(data.items)?data.items:[];
-      const pending=items.filter(i=>pendingNow(i)).length;
-      status(`ยังไม่ส่ง ${pending} งาน${data.errors?.length?` · ดึงไม่ได้ ${data.errors.length} ห้อง`:''} · แตะชื่อไฟล์เพื่อเปิดเขียน`);render();
-    }catch(error){status(error.message,true);}
-    finally{loading=false;$('classroomRefresh').disabled=false;}
+  const dialogOpen=()=>$('classroomDialog').open;
+  function ago(at){const m=Math.round((Date.now()-at)/60000);return m<1?'เมื่อสักครู่':m<60?`${m} นาทีก่อน`:`${Math.round(m/60)} ชม. ก่อน`;}
+  function summary(errors=0){const pending=items.filter(i=>pendingNow(i)).length;return `ยังไม่ส่ง ${pending} งาน${errors?` · ดึงไม่ได้ ${errors} ห้อง`:''} · แตะชื่อไฟล์เพื่อเปิดเขียน`;}
+  // One request at a time; a quiet refresh (background prefetch) never shows errors.
+  function refresh(quiet=false){
+    if(loading)return loading;
+    if(!quiet||dialogOpen()){$('classroomRefresh').disabled=true;status(items.length?`${summary()} · กำลังอัปเดต…`:'กำลังดึงงานจาก Classroom…');}
+    loading=(async()=>{
+      try{
+        const data=await call({action:'list'});items=Array.isArray(data.items)?data.items:[];fetchedAt=Date.now();
+        writeList({at:fetchedAt,items,errors:data.errors?.length||0});
+        if(dialogOpen()){status(summary(data.errors?.length||0));render();}
+      }catch(error){if(dialogOpen())status(items.length?`${summary()} · ข้อมูลเมื่อ ${ago(fetchedAt)} · อัปเดตไม่สำเร็จ: ${error.message}`:error.message,true);}
+      finally{loading=null;$('classroomRefresh').disabled=false;}
+    })();
+    return loading;
   }
 
-  function bytesFromBase64(data){const raw=atob(data),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return bytes;}
+  function bytesFromBase64(data){if(Uint8Array.fromBase64)return Uint8Array.fromBase64(data);const raw=atob(data),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return bytes;}
   async function openFile(file,button){
     if(button.getAttribute('aria-busy')==='true')return;
     button.setAttribute('aria-busy','true');const label=button.firstChild.textContent;button.firstChild.textContent='กำลังโหลด…';
     status(`กำลังโหลด ${file.title}…`);
     try{
-      const data=await call({action:'file',id:file.id}),info=data.file||{};
-      if(typeof info.data!=='string')throw Error('ไฟล์ที่ได้รับไม่สมบูรณ์');
-      const type=info.mimeType||'application/pdf';
-      const name=String(info.name||file.title||'Classroom').replace(/[\\/:*?"<>|]+/g,' ').trim()||'Classroom';
-      const picked=new File([bytesFromBase64(info.data)],/\.[a-z0-9]{2,5}$/i.test(name)?name:`${name}${type==='application/pdf'?'.pdf':''}`,{type});
+      let entry=file.mine?null:await cachedFile(file.id);
+      if(!entry){
+        const data=await call({action:'file',id:file.id}),info=data.file||{};
+        if(typeof info.data!=='string')throw Error('ไฟล์ที่ได้รับไม่สมบูรณ์');
+        entry={id:file.id,at:Date.now(),type:info.mimeType||'application/pdf',name:info.name,bytes:bytesFromBase64(info.data)};
+        if(!file.mine)keepFile(entry);
+      }
+      const type=entry.type;
+      const name=String(entry.name||file.title||'Classroom').replace(/[\\/:*?"<>|]+/g,' ').trim()||'Classroom';
+      const picked=new File([entry.bytes],/\.[a-z0-9]{2,5}$/i.test(name)?name:`${name}${type==='application/pdf'?'.pdf':''}`,{type});
       $('classroomDialog').close();
       await root.PDFEditor.loadFile(picked);
     }catch(error){status(error.message,true);}
@@ -111,11 +144,17 @@
   $('classroomButton').addEventListener('click',()=>{
     root.GoodNotesUI?.closePopover();$('classroomDialog').showModal();
     if(!validUrl(settings().url)||!settings().key){showSetup();$('classroomUrl').focus();return;}
-    showList();if(!items.length)refresh();else render();
+    showList();
+    if(items.length){render();status(`${summary()} · อัปเดตล่าสุด ${ago(fetchedAt)}`);}
+    if(!items.length||Date.now()-fetchedAt>FRESH_MS||loading)refresh();
   });
+  // Fetch the list in the background shortly after the app opens, so the dialog is ready when tapped.
+  function prefetch(){const s=settings();if(validUrl(s.url)&&s.key&&Date.now()-fetchedAt>PREFETCH_MS)refresh(true);}
+  if(document.readyState==='complete')setTimeout(prefetch,2500);else root.addEventListener('load',()=>setTimeout(prefetch,2500),{once:true});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')prefetch();});
   $('classroomClose').addEventListener('click',()=>$('classroomDialog').close());
   $('classroomDialog').addEventListener('click',event=>{if(event.target===$('classroomDialog'))$('classroomDialog').close();});
-  $('classroomRefresh').addEventListener('click',refresh);
+  $('classroomRefresh').addEventListener('click',()=>refresh());
   $('classroomSettings').addEventListener('click',()=>showSetup());
   for(const b of document.querySelectorAll('.cr-filters button'))b.addEventListener('click',()=>{filter=b.dataset.filter;render();});
   $('classroomSave').addEventListener('click',async()=>{
@@ -123,10 +162,10 @@
     if(!validUrl(config.url)){showSetup('URL ต้องเป็น https://script.google.com/macros/s/…/exec');$('classroomUrl').value=config.url;$('classroomKey').value=config.key;return;}
     if(!config.key){showSetup('ใส่รหัสที่ได้จาก setupKey');$('classroomUrl').value=config.url;return;}
     $('classroomSave').disabled=true;$('classroomSetupStatus').classList.remove('error');$('classroomSetupStatus').textContent='กำลังทดสอบการเชื่อมต่อ…';
-    try{await call({action:'ping'},config);saveSettings(config);items=[];showList();refresh();}
+    try{await call({action:'ping'},config);saveSettings(config);items=[];fetchedAt=0;try{root.localStorage.removeItem(LIST);}catch{}showList();refresh();}
     catch(error){$('classroomSetupStatus').textContent=error.message;$('classroomSetupStatus').classList.add('error');}
     finally{$('classroomSave').disabled=false;}
   });
-  $('classroomForget').addEventListener('click',()=>{try{root.localStorage.removeItem(STORE);}catch{}items=[];showSetup('ลบการเชื่อมต่อจากเครื่องนี้แล้ว');});
+  $('classroomForget').addEventListener('click',()=>{try{root.localStorage.removeItem(STORE);root.localStorage.removeItem(LIST);}catch{}items=[];fetchedAt=0;forgetFiles();showSetup('ลบการเชื่อมต่อจากเครื่องนี้แล้ว');});
   root.ClassroomImport={refresh,settings};
 })(window);

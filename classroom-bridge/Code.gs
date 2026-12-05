@@ -31,7 +31,7 @@ function setupKey() {
 
 /** ดูว่าห้องไหนถูกนับ (✅) / ข้าม (⬜) และชื่อใน COURSES ที่สะกดไม่ตรง */
 function debugCourses() {
-  const all = listAllParallel_([coursesUrl_()], 'courses').items[0];
+  const all = listAllParallel_([coursesUrl_()], () => 'courses').items[0];
   all.forEach(c => console.log('%s %s', wanted_(c.name) ? '✅' : '⬜', c.name));
   const names = all.map(c => normalizeName_(c.name));
   COURSES.filter(n => names.indexOf(normalizeName_(n)) < 0).forEach(n => console.warn('ไม่พบห้อง: %s', n));
@@ -83,24 +83,30 @@ function checkKey_(key) {
 
 function listWork_() {
   const since = new Date(Date.now() - LOOKBACK_DAYS * 864e5);
-  const courses = listAllParallel_([coursesUrl_()], 'courses');
-  if (courses.errors[0]) throw new Error('ดึงรายชื่อห้องไม่ได้: ' + courses.errors[0]);
-  const list = courses.items[0].filter(c => wanted_(c.name));
+  const list = courses_();
   const errors = [];
 
+  // งานของทุกห้อง + สถานะการส่งของเรา ดึงพร้อมกันในรอบเดียว
+  // courseWork เรียงจากอัปเดตล่าสุด: หยุดเปิดหน้าถัดไปเมื่อเลยช่วง LOOKBACK_DAYS แล้ว
   const workFields = 'courseWork(id,title,alternateLink,dueDate,dueTime,updateTime,materials(driveFile(driveFile(id,title)))),nextPageToken';
-  const work = listAllParallel_(list.map(c => CLASSROOM_API + 'courses/' + c.id +
-    '/courseWork?pageSize=100&orderBy=updateTime%20desc&fields=' + encodeURIComponent(workFields)), 'courseWork');
   const subFields = 'studentSubmissions(courseWorkId,state,late,assignmentSubmission(attachments(driveFile(id,title)))),nextPageToken';
-  const subs = listAllParallel_(list.map(c => CLASSROOM_API + 'courses/' + c.id +
-    '/courseWork/-/studentSubmissions?userId=me&pageSize=100&fields=' + encodeURIComponent(subFields)), 'studentSubmissions');
+  const urls = list.map(c => CLASSROOM_API + 'courses/' + c.id +
+    '/courseWork?pageSize=100&orderBy=updateTime%20desc&fields=' + encodeURIComponent(workFields))
+    .concat(list.map(c => CLASSROOM_API + 'courses/' + c.id +
+    '/courseWork/-/studentSubmissions?userId=me&pageSize=100&fields=' + encodeURIComponent(subFields)));
+  const all = listAllParallel_(urls, i => i < list.length ? 'courseWork' : 'studentSubmissions', (i, page) => {
+    if (i >= list.length || !page.length) return false;
+    const last = page[page.length - 1];
+    return !!last.updateTime && new Date(last.updateTime) < since;
+  });
+  const n = list.length;
 
   const items = [];
   list.forEach((course, i) => {
-    if (work.errors[i] || subs.errors[i]) { errors.push(course.name); return; }
+    if (all.errors[i] || all.errors[n + i]) { errors.push(course.name); return; }
     const mine = {};
-    subs.items[i].forEach(s => { mine[s.courseWorkId] = s; });
-    work.items[i].forEach(w => {
+    all.items[n + i].forEach(s => { mine[s.courseWorkId] = s; });
+    all.items[i].forEach(w => {
       const sub = mine[w.id];
       if (!sub) return; // ไม่ได้มอบหมายให้เรา
       if (w.updateTime && new Date(w.updateTime) < since && DONE_STATES[sub.state]) return;
@@ -129,13 +135,26 @@ function listWork_() {
   return { items, errors };
 }
 
+/** ห้องที่เรียนอยู่ (แคช 6 ชม. — รายชื่อห้องแทบไม่เปลี่ยน ประหยัดเวลาไปหนึ่งรอบ) */
+function courses_() {
+  const cache = CacheService.getUserCache();
+  const tag = 'fastnotes_courses_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(COURSES))).slice(0, 10);
+  const hit = cache.get(tag);
+  if (hit) return JSON.parse(hit);
+  const courses = listAllParallel_([coursesUrl_()], () => 'courses');
+  if (courses.errors[0]) throw new Error('ดึงรายชื่อห้องไม่ได้: ' + courses.errors[0]);
+  const list = courses.items[0].filter(c => wanted_(c.name)).map(c => ({ id: c.id, name: c.name }));
+  cache.put(tag, JSON.stringify(list), 6 * 3600);
+  return list;
+}
+
 function coursesUrl_() {
   return CLASSROOM_API + 'courses?studentId=me&courseStates=ACTIVE&pageSize=100&fields=' +
     encodeURIComponent('courses(id,name),nextPageToken');
 }
 
 function normalizeName_(s) {
-  return String(s || '').replace(/s+/g, ' ').trim().toLowerCase();
+  return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
 function wanted_(name) {
@@ -179,8 +198,11 @@ function classroomDue_(w) {
   return new Date(Date.UTC(d.year, d.month - 1, d.day, t.hours || 0, t.minutes || 0));
 }
 
-/** เรียกหลาย URL พร้อมกัน แล้วตาม nextPageToken จนครบ → { items:[...ต่อ URL], errors:[...] } */
-function listAllParallel_(urls, field) {
+/**
+ * เรียกหลาย URL พร้อมกัน แล้วตาม nextPageToken จนครบ → { items:[...ต่อ URL], errors:[...] }
+ * field(i) = ชื่อช่องรายการของ URL ที่ i · stop(i, page) = true เพื่อไม่ต้องเปิดหน้าถัดไป
+ */
+function listAllParallel_(urls, field, stop) {
   const items = urls.map(() => []);
   const errors = urls.map(() => null);
   let pending = urls.map((url, i) => ({ i, url }));
@@ -190,8 +212,9 @@ function listAllParallel_(urls, field) {
     results.forEach((r, k) => {
       const p = pending[k];
       if (r.error) { errors[p.i] = r.error; return; }
-      (r.data[field] || []).forEach(x => items[p.i].push(x));
-      if (r.data.nextPageToken) next.push({ i: p.i, url: urls[p.i] + '&pageToken=' + encodeURIComponent(r.data.nextPageToken) });
+      const page = r.data[field(p.i)] || [];
+      page.forEach(x => items[p.i].push(x));
+      if (r.data.nextPageToken && !(stop && stop(p.i, page))) next.push({ i: p.i, url: urls[p.i] + '&pageToken=' + encodeURIComponent(r.data.nextPageToken) });
     });
     pending = next;
   }

@@ -1,5 +1,5 @@
-// Page overview (grid button): every page as a thumbnail. Tap a page to jump
-// to it, tap its circle to select it, then export or delete the selection.
+// Page overview (grid button): every page as a thumbnail. Tap a page to select
+// it (tap again to unselect), tap its number to open it, then export or delete the selection.
 // Also wires the AI tool and "new blank paper", which only open existing UI.
 (function(root){
   'use strict';
@@ -9,14 +9,14 @@
 
   function updateTools(){
     const ed=editor(),count=selected.size,total=ed.pages.length,blank=ed.kind==='blank';
-    $('pageSelectionCount').textContent=count?`เลือก ${count} จาก ${total} หน้า`:`${total} หน้า · แตะวงกลมเพื่อเลือก`;
+    $('pageSelectionCount').textContent=count?`เลือก ${count} จาก ${total} หน้า`:`${total} หน้า · แตะหน้าเพื่อเลือก · แตะเลขหน้าเพื่อเปิด`;
     $('selectAllPages').textContent=count===total&&total?'ไม่เลือก':'เลือกทั้งหมด';
     $('exportSelectedPdf').disabled=!count;$('exportSelectedPng').disabled=!count;
     $('deleteSelectedPages').disabled=!count||count>=total;
     $('deleteSelectedPages').title=count>=total?'ต้องเหลืออย่างน้อย 1 หน้า':'';
     $('addPageButton').hidden=!blank;$('pagePaperField').hidden=!blank;$('pageIncludePaperField').hidden=!blank;
     $('pagePaper').value=ed.paper;$('pageIncludePaper').checked=ed.includePaper;
-    for(const item of $('pageGrid').children){const on=selected.has(Number(item.dataset.page));item.classList.toggle('selected',on);item.querySelector('.page-check').setAttribute('aria-pressed',String(on));}
+    for(const item of $('pageGrid').children){const on=selected.has(Number(item.dataset.page));item.classList.toggle('selected',on);item.querySelector('.page-view').setAttribute('aria-pressed',String(on));}
   }
   function build(){
     const ed=editor(),job=++renderJob;
@@ -24,13 +24,13 @@
     const items=ed.pages.map((page,index)=>{
       const item=document.createElement('div');item.className='page-thumb';item.dataset.page=index;item.setAttribute('role','listitem');
       if(index===ed.currentPage)item.classList.add('current');
-      const view=document.createElement('button');view.type='button';view.className='page-view';view.setAttribute('aria-label',`ไปที่หน้า ${index+1}`);
+      const view=document.createElement('button');view.type='button';view.className='page-view';view.setAttribute('aria-label',`เลือกหน้า ${index+1}`);
       const canvas=document.createElement('canvas');canvas.style.aspectRatio=`794 / ${page.height}`;view.append(canvas);
-      const check=document.createElement('button');check.type='button';check.className='page-check';check.setAttribute('aria-label',`เลือกหน้า ${index+1}`);check.setAttribute('aria-pressed','false');
-      const label=document.createElement('span');label.className='page-thumb-number';label.textContent=index+1;
-      item.append(view,check,label);
-      view.addEventListener('click',()=>{close();root.WorkspaceUI?.scrollToPage(index);ed.goToPage(index,false);});
-      check.addEventListener('click',()=>{if(selected.has(index))selected.delete(index);else selected.add(index);updateTools();});
+      const check=document.createElement('span');check.className='page-check';check.setAttribute('aria-hidden','true');view.append(check);
+      const label=document.createElement('button');label.type='button';label.className='page-thumb-number';label.textContent=`หน้า ${index+1}`;label.setAttribute('aria-label',`เปิดหน้า ${index+1}`);
+      item.append(view,label);
+      view.addEventListener('click',()=>{if(selected.has(index))selected.delete(index);else selected.add(index);updateTools();});
+      label.addEventListener('click',()=>{close();root.WorkspaceUI?.scrollToPage(index);ed.goToPage(index,false);});
       return item;
     });
     $('pageGrid').replaceChildren(...items);updateTools();

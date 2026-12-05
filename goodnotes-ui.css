@@ -267,14 +267,16 @@ dialog select,dialog input[type=text],dialog input[type=url],dialog input[type=p
 .page-paper input{accent-color:var(--c-accent);width:16px;height:16px}
 .page-grid{flex:1;overflow:auto;padding:24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:26px 22px;align-content:start}
 .page-thumb{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px}
-.page-view{width:100%;padding:0;border:0;background:none;border-radius:4px;outline-offset:4px}
+.page-view{position:relative;width:100%;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;border:0;background:none;border-radius:4px;outline-offset:4px}
 .page-view canvas{display:block;width:100%;height:auto;background:#fff;border-radius:3px;box-shadow:0 1px 2px #1018280f,0 4px 14px #10182814}
 .page-thumb.current .page-view canvas{box-shadow:0 0 0 2px #98a2b3,0 4px 14px #10182814}
 .page-thumb.selected .page-view canvas{box-shadow:0 0 0 3px var(--c-accent),0 4px 14px #10182814}
-.page-check{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:#10182840;padding:0;box-shadow:0 1px 4px #10182833}
-.page-check[aria-pressed=true]{background:var(--c-accent)}
-.page-check[aria-pressed=true]::after{content:'';position:absolute;left:8px;top:4px;width:6px;height:12px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
-.page-thumb-number{font-size:14px;color:var(--c-text-2)}
+.page-check{pointer-events:none;position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:#10182840;padding:0;box-shadow:0 1px 4px #10182833}
+.page-view[aria-pressed=true] .page-check{background:var(--c-accent)}
+.page-view[aria-pressed=true] .page-check::after{content:'';position:absolute;left:8px;top:4px;width:6px;height:12px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.page-thumb-number{font:inherit;font-size:14px;color:var(--c-text-2);background:var(--c-hover);border:0;border-radius:999px;padding:4px 12px;min-height:32px;touch-action:manipulation}
+.page-thumb-number::after{content:' ›'}
+.page-thumb-number:hover{color:var(--c-accent)}
 @media(max-width:760px){.page-grid{grid-template-columns:repeat(2,1fr);padding:16px;gap:18px 14px}.page-overview-tools{padding:8px 12px}}
 
 /* ---------- freehand lasso ---------- */
@@ -332,3 +334,7 @@ dialog select,dialog input[type=text],dialog input[type=url],dialog input[type=p
   .preview-footer .quick-format:not([hidden]){width:100%;justify-content:safe center;overflow-x:auto;scrollbar-width:none;padding:2px 0 4px;border-bottom:1px solid var(--c-line)}
   .preview-footer .quick-format:not([hidden])~.gn-spacer{display:none}
 }
+/* lasso on touch: no text selection, callout or tap flash while drawing */
+.element-overlay{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.element-overlay-idle{cursor:pointer}
+.element-editing .handwriting-box:not(.selected-box) .box-content{outline:1px dashed #2563eb55;outline-offset:2px}

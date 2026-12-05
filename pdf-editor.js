@@ -27,10 +27,16 @@
   const glyphs=()=>options.getData();
   const boxNodes=new Map();
   const getLayout=(box,guides=false)=>M.cachedBlock(box,glyphs(),guides);
+  // One pdf.js worker is started ahead of time and shared by every document, so
+  // opening a file does not wait for the 2 MB worker to download and start.
+  let sharedWorker=null;
   async function pdfjs(){
     if(!pdfjsPromise)pdfjsPromise=import('./vendor/pdfjs/pdf.mjs').then(lib=>{lib.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdfjs/pdf.worker.mjs',document.baseURI).href;return lib;}).catch(e=>{pdfjsPromise=null;throw e;});
     return pdfjsPromise;
   }
+  function pdfWorker(lib){if(!sharedWorker||sharedWorker.destroyed){try{sharedWorker=new lib.PDFWorker({name:'fastnotes'});}catch{sharedWorker=null;}}return sharedWorker;}
+  function warmUp(){pdfjs().then(pdfWorker).catch(()=>{});}
+  if(typeof root.addEventListener==='function'){if(document.readyState==='complete')setTimeout(warmUp,800);else root.addEventListener('load',()=>setTimeout(warmUp,800),{once:true});}
   function stopPreview(){if(observer)observer.disconnect();for(const page of pages){page.task?.cancel();page.task=null;page.rendered=false;if(page.canvas){page.canvas.width=1;page.canvas.height=1;}}}
   async function paintPage(info){
     if(info.rendered||info.task||!active)return;
@@ -70,17 +76,17 @@
       if(file.size>80*1024*1024)throw Error('ไฟล์ใหญ่กว่า 80 MB กรุณาลดขนาดก่อน');
       const reader=pdfjs();reader.catch(()=>{});
       const inputBytes=new Uint8Array(await file.arrayBuffer()),converted=await root.HandwritingImageDocument.toPDF(file,inputBytes,n=>{$('pdfStatus').textContent=`กำลังเปิดภาพ หน้า ${n}…`;}),bytes=converted.bytes,lib=await reader;
-      task=lib.getDocument({data:bytes.slice(),cMapUrl:new URL('./vendor/pdfjs/cmaps/',document.baseURI).href,cMapPacked:true,standardFontDataUrl:new URL('./vendor/pdfjs/standard_fonts/',document.baseURI).href,wasmUrl:new URL('./vendor/pdfjs/wasm/',document.baseURI).href,isEvalSupported:false});
+      const worker=pdfWorker(lib);
+      task=lib.getDocument({data:bytes.slice(),...(worker?{worker}:{}),cMapUrl:new URL('./vendor/pdfjs/cmaps/',document.baseURI).href,cMapPacked:true,standardFontDataUrl:new URL('./vendor/pdfjs/standard_fonts/',document.baseURI).href,wasmUrl:new URL('./vendor/pdfjs/wasm/',document.baseURI).href,isEvalSupported:false});
       let rejectPassword;const passwordFailure=new Promise((resolve,reject)=>{rejectPassword=reject;});
       task.onPassword=()=>{passwordRequired=true;rejectPassword(Error('Protected PDF'));};candidate=await Promise.race([task.promise,passwordFailure]);
       if(candidate.numPages>500)throw Error('PDF เกิน 500 หน้า กรุณาแยกไฟล์ก่อน');
-      const nextPages=[];
-      for(let offset=0;offset<candidate.numPages;offset+=6){
-        const batch=await Promise.all(Array.from({length:Math.min(6,candidate.numPages-offset)},async(_,j)=>{
-          const index=offset+j,page=await candidate.getPage(index+1),base=page.getViewport({scale:1}),scale=794/base.width,viewport=page.getViewport({scale});
-          return {index,source:index,pdfPage:page,width:794,height:viewport.height,scale,transform:[...viewport.transform],element:null,canvas:null,layer:null,task:null,rendered:false};
-        }));nextPages.push(...batch);
-      }
+      // All page requests go to the worker at once; it answers them in one pass.
+      if(candidate.numPages>1)$('pdfStatus').textContent=`กำลังเปิด ${candidate.numPages} หน้า…`;
+      const nextPages=await Promise.all(Array.from({length:candidate.numPages},async(_,index)=>{
+        const page=await candidate.getPage(index+1),base=page.getViewport({scale:1}),scale=794/base.width,viewport=page.getViewport({scale});
+        return {index,source:index,pdfPage:page,width:794,height:viewport.height,scale,transform:[...viewport.transform],element:null,canvas:null,layer:null,task:null,rendered:false};
+      }));
       stopPreview();if(pdf)await pdf.loadingTask.destroy();pdf=candidate;candidate=null;original=bytes;sourceBytes=inputBytes;sourceType=converted.kind==='pdf'?'application/pdf':file.type||'application/octet-stream';documentKind=converted.kind;filename=file.name;documentRevision++;pages=nextPages;boxes=[];boxNodes.clear();selectedId=null;currentPage=0;sequenceAfterDelete=false;dismissedAnswerKeys.clear();
       $('pdfPageSelect').replaceChildren(...pages.map(p=>{const option=document.createElement('option');option.value=p.index;option.textContent=`${p.index+1} / ${pages.length}`;return option;}));
       $('pdfFilename').textContent=filename;$('pdfFilename').title=filename;
