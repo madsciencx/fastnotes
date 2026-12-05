@@ -53,7 +53,12 @@
     const s=surface();if(!s||root.ElementEditor.enabled){input.blur();return;}
     if(!composing&&input.value!==s.text){const a=input.selectionStart,b=input.selectionEnd;input.value=s.text;input.setSelectionRange(Math.min(a,s.text.length),Math.min(b,s.text.length));}
     overlay?.remove();overlay=svg('svg',{viewBox:`0 0 ${s.pageWidth} ${s.pageHeight}`,class:'preview-text-overlay','aria-hidden':'true'});
-    const list=rows(s.lines,s.text,s.size),position=caret(list,activeOffset(),preferred),a=input.selectionStart,b=input.selectionEnd;
+    // While a keyboard holds a word as marked (composing) text — the iPad Thai keyboard does this for every
+    // word — the textarea reports that word as a selection. It is not one: the caret is at its end, and the
+    // word gets a thin underline like a normal text field.
+    const marked=composing&&input.selectionStart!==input.selectionEnd,a=marked?input.selectionEnd:input.selectionStart,b=input.selectionEnd;
+    const list=rows(s.lines,s.text,s.size),position=caret(list,marked?b:activeOffset(),preferred);
+    if(marked)for(const row of list){const left=Math.max(input.selectionStart,row.start),right=Math.min(b,row.end);if(left>=right)continue;const p=caret([row],left,row.i),q=caret([row],right,row.i);overlay.append(svg('line',{x1:s.x+p.x,x2:s.x+q.x,y1:s.y+row.bottom+1,y2:s.y+row.bottom+1,class:'preview-text-marked',stroke:s.ink||'#0000FF','stroke-width':1,'stroke-dasharray':'2 2'}));}
     if(a!==b)for(const row of list){const left=Math.max(a,row.start),right=Math.min(b,row.end);if(left>=right)continue;const p=caret([row],left,row.i),q=caret([row],right,row.i);overlay.append(svg('rect',{x:s.x+p.x,y:s.y+row.top,width:Math.max(3,q.x-p.x),height:Math.max(s.size,row.bottom-row.top),class:'preview-text-selection'}));}
     const line=svg('line',{x1:s.x+position.x,x2:s.x+position.x,y1:s.y+position.y-s.size*1.6,y2:s.y+position.y+s.size*.25,class:'preview-text-caret',stroke:s.ink||'#0000FF','stroke-width':1.8});
     if(a!==b)line.setAttribute('opacity','0');overlay.append(line);s.page.append(overlay);if(revealCaret&&!drag)reveal(line);
@@ -115,10 +120,11 @@
     // While a held finger selects text, the page must not scroll under it.
     pages.addEventListener('touchmove',event=>{if(drag?.touch&&event.cancelable)event.preventDefault();},{passive:false});pages.addEventListener('pointermove',move);pages.addEventListener('pointerup',finish);pages.addEventListener('pointercancel',finish);pages.addEventListener('pointercancel',()=>{touchTap=null;},true);
     pages.addEventListener('click',event=>{if(suppressClick){suppressClick=false;touchTap=null;event.preventDefault();event.stopPropagation();return;}if(touchTap&&!root.HandwritingHighlighter?.enabled&&!root.ElementEditor.enabled&&tap(event))return;if(target&&!event.target.closest('button,.element-overlay'))event.preventDefault();},true);
-    input.addEventListener('input',()=>{preferred=null;if(target)options.setText(target,input.value);refresh(true);});
+    // iPad sometimes never sends compositionend; any input that is not marked text ends composing.
+    input.addEventListener('input',event=>{if(!event.isComposing&&event.inputType!=='insertCompositionText')composing=false;preferred=null;if(target)options.setText(target,input.value);refresh(true);});
     const follow=()=>{if(document.activeElement===input&&target)schedule(!drag);};
     input.addEventListener('select',follow);input.addEventListener('keyup',follow);input.addEventListener('keydown',()=>setTimeout(follow),true);input.addEventListener('selectionchange',follow);document.addEventListener?.('selectionchange',follow);
-    input.addEventListener('compositionstart',()=>composing=true);input.addEventListener('compositionend',()=>{composing=false;refresh(true);});input.addEventListener('blur',close);
+    input.addEventListener('compositionstart',()=>composing=true);input.addEventListener('compositionend',()=>{composing=false;refresh(true);setTimeout(()=>refresh(true));});input.addEventListener('blur',()=>{composing=false;close();});
     input.addEventListener('keydown',event=>{
       event.stopPropagation();if(event.key==='Escape'){event.preventDefault();input.blur();return;}if(composing||event.ctrlKey||event.metaKey||!['ArrowUp','ArrowDown','Home','End'].includes(event.key))return;
       const s=surface();if(!s)return;const list=rows(s.lines,s.text,s.size),p=caret(list,activeOffset(),preferred),row=list[p.row];let point;

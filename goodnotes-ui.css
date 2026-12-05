@@ -338,3 +338,5 @@ dialog select,dialog input[type=text],dialog input[type=url],dialog input[type=p
 .element-overlay{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .element-overlay-idle{cursor:pointer}
 .element-editing .handwriting-box:not(.selected-box) .box-content{outline:1px dashed #2563eb55;outline-offset:2px}
+/* the hidden typing field: no native selection tint (the page draws its own) */
+.preview-text-input::selection{background:transparent;color:transparent}
