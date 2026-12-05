@@ -27,7 +27,7 @@ function render(){
   $('notice').textContent=unsupported.length?`ตัวอักษร ${unsupported.slice(0,14).join(' ')} ยังไม่มีตัวอย่างลายมือ ใช้ตัวพิมพ์มาตรฐานแทนในตำแหน่งนั้น`:'';
   refreshExportButtons();updateZoom();window.ElementEditor.mount();window.AnswerPanel.sync();window.PreviewTextEditor.refresh();window.WorkspaceUI?.sync();window.HandwritingHighlighter.mount();
 }
-function refreshExportButtons(){$('downloadPng').disabled=exporting||!data||(!window.PDFEditor.active&&!$('textInput').value.trim()&&!window.HandwritingHighlighter.hasInk());$('downloadPdf').disabled=$('downloadPng').disabled;}
+function refreshExportButtons(){$('downloadPng').disabled=exporting||!data||(!window.PDFEditor.active&&!$('textInput').value.trim()&&!window.HandwritingHighlighter.hasInk());$('downloadPdf').disabled=$('downloadPng').disabled;$('exportGoodNotes').disabled=$('downloadPng').disabled;}
 function schedule(){if(!renderQueued){renderQueued=true;requestAnimationFrame(render);}}
 for(const key of rangeKeys)$(key).addEventListener('input',()=>{config[key]=Number($(key).value);displaySettings();schedule();});
 for(const key of ['ink','avoidTails'])$(key).addEventListener('input',()=>{config[key]=$(key).type==='checkbox'?$(key).checked:$(key).value;displaySettings();schedule();});
@@ -100,7 +100,8 @@ document.addEventListener('pdf-editor-change',event=>{
   const titleNote=document.querySelector('.preview-title small');if(titleNote)titleNote.textContent=editor.active?`${editor.kind==='image'?'ภาพ':'PDF'} · คลิกข้อความบนหน้าเพื่อแก้ไข`:'A4 · คลิกข้อความบนหน้าเพื่อแก้ไข';
 });
 $('closeExport').addEventListener('click',()=>$('exportDialog').close());
-let preparedExportFile=null,sharing=false;
+let preparedExportFile=null,sharing=false,goodnotesExport=false;
+const SHARE_LABEL=$('shareExport').innerHTML;
 $('exportDialog').addEventListener('cancel',event=>{if(sharing)event.preventDefault();});
 $('shareExport').addEventListener('click',async()=>{
   if(sharing||!window.HandwritingExport.canShareFile(preparedExportFile))return;
@@ -113,11 +114,16 @@ $('shareExport').addEventListener('click',async()=>{
     $('exportShareStatus').textContent=error.name==='AbortError'?'ยกเลิกการแชร์แล้ว กดแชร์ใหม่ได้':'เปิดเมนูแชร์ไม่ได้ ลองอีกครั้ง หรือกดดาวน์โหลดไฟล์';
   }finally{sharing=false;button.innerHTML=original;button.disabled=!window.HandwritingExport.canShareFile(preparedExportFile);$('closeExport').disabled=false;}
 });
-function prepareExportShare(file){
+function prepareExportShare(file,goodnotes=false){
   preparedExportFile=window.HandwritingExport.createShareFile(file);
   const available=window.HandwritingExport.canShareFile(preparedExportFile);
+  // GoodNotes has no public file format; it imports PDF from the share sheet.
+  $('exportTitle').textContent=goodnotes?'พร้อมส่งเข้า GoodNotes':'ไฟล์ลายมือพร้อมแล้ว';
+  $('shareExport').innerHTML=goodnotes?SHARE_LABEL.replace('แชร์ไฟล์','เปิดใน GoodNotes'):SHARE_LABEL;
   $('shareExport').disabled=!available;$('exportLink').className='button '+(available?'secondary':'primary');$('exportShareStatus').textContent='';
-  $('exportShareTip').textContent=available?'เลือกแอปหรือบันทึกลงเครื่องจากเมนูแชร์ของอุปกรณ์':'เบราว์เซอร์นี้ยังแชร์ไฟล์โดยตรงไม่ได้ กดดาวน์โหลดไฟล์ แล้วแชร์จากไฟล์ที่บันทึกไว้';
+  $('exportShareTip').textContent=goodnotes
+    ?(available?'กดปุ่มนี้ แล้วเลือก GoodNotes ในเมนูแชร์ (ถ้าไม่เห็น กด "เพิ่มเติม") จากนั้นเลือกนำเข้าเป็นเอกสารใหม่':'เบราว์เซอร์นี้แชร์ไฟล์ไม่ได้ ดาวน์โหลด PDF แล้วเปิดไฟล์ใน GoodNotes (Import)')
+    :(available?'เลือกแอปหรือบันทึกลงเครื่องจากเมนูแชร์ของอุปกรณ์':'เบราว์เซอร์นี้ยังแชร์ไฟล์โดยตรงไม่ได้ กดดาวน์โหลดไฟล์ แล้วแชร์จากไฟล์ที่บันทึกไว้');
 }
 let pendingExport=null;
 function exportContext(){
@@ -149,13 +155,13 @@ $('exportPagesForm').addEventListener('submit',event=>{
   const type=pendingExport.type;$('exportPagesDialog').close();exportFile(type,indices);
 });
 async function exportFile(type,selection){
-  if(exporting||!data)return;exporting=true;const pdfMode=window.PDFEditor.active,doc=pdfMode?null:E.layout($('textInput').value,{...config},data,blankElements.offsets);const button=type==='pdf'?$('downloadPdf'):$('downloadPng');const original=button.innerHTML;
-  $('downloadPng').disabled=true;$('downloadPdf').disabled=true;
-  try{const progress=(i,total)=>{button.textContent=`เตรียม ${i}/${total}`;};const file=pdfMode?await window.PDFEditor.exportFile(type,progress,selection):await window.HandwritingExport.exportDocument(doc,type,progress,selection);const count=file.count;if(exportUrl)URL.revokeObjectURL(exportUrl);exportUrl=URL.createObjectURL(file.blob);$('exportLink').href=exportUrl;$('exportLink').download=file.name;$('exportFilename').textContent=file.name;$('exportDescription').textContent=type==='pdf'?`${count} หน้า ${pdfMode&&window.PDFEditor.kind!=='blank'?'รวมข้อความลายมือบนไฟล์ต้นฉบับแล้ว':'A4 พร้อมนำเข้าแอปจดโน้ต'}` : count>1?`ภาพ PNG ${count} หน้า รวมในไฟล์ ZIP`:'ภาพ PNG ความละเอียดสูง';prepareExportShare(file);$('exportDialog').showModal();}
+  if(exporting||!data)return;exporting=true;const pdfMode=window.PDFEditor.active,doc=pdfMode?null:E.layout($('textInput').value,{...config},data,blankElements.offsets);const button=goodnotesExport?$('exportGoodNotes'):type==='pdf'?$('downloadPdf'):$('downloadPng');const original=button.innerHTML;
+  $('downloadPng').disabled=true;$('downloadPdf').disabled=true;$('exportGoodNotes').disabled=true;
+  try{const progress=(i,total)=>{button.textContent=`เตรียม ${i}/${total}`;};const file=pdfMode?await window.PDFEditor.exportFile(type,progress,selection):await window.HandwritingExport.exportDocument(doc,type,progress,selection);const count=file.count;if(exportUrl)URL.revokeObjectURL(exportUrl);exportUrl=URL.createObjectURL(file.blob);$('exportLink').href=exportUrl;$('exportLink').download=file.name;$('exportFilename').textContent=file.name;$('exportDescription').textContent=type==='pdf'?`${count} หน้า ${pdfMode&&window.PDFEditor.kind!=='blank'?'รวมข้อความลายมือบนไฟล์ต้นฉบับแล้ว':'A4 พร้อมนำเข้าแอปจดโน้ต'}` : count>1?`ภาพ PNG ${count} หน้า รวมในไฟล์ ZIP`:'ภาพ PNG ความละเอียดสูง';prepareExportShare(file,goodnotesExport);$('exportDialog').showModal();}
   catch(error){console.error(error);toast(error.message||'ส่งออกไม่สำเร็จ ลองใหม่อีกครั้ง');}
   finally{exporting=false;button.innerHTML=original;refreshExportButtons();}
 }
-$('downloadPdf').addEventListener('click',()=>chooseExportPages('pdf'));$('downloadPng').addEventListener('click',()=>chooseExportPages('png'));
+$('downloadPdf').addEventListener('click',()=>{goodnotesExport=false;chooseExportPages('pdf');});$('exportGoodNotes').addEventListener('click',()=>{goodnotesExport=true;chooseExportPages('pdf');});$('downloadPng').addEventListener('click',()=>{goodnotesExport=false;chooseExportPages('png');});
 $('textInput').value=sampleText;displaySettings();
 fetch('glyphs.json?v=ai1').then(r=>{if(!r.ok)throw Error('Cannot load handwriting');return r.json();}).then(d=>{data=d;$('sourceCount').textContent=Object.keys(d.glyphs).length+' ตัว';window.PDFEditor.newBlank(sampleText,true);render();}).catch(error=>{console.error(error);$('errorDialog').showModal();});
 window.HandwritingStudio={config,exportPages:(type,indices)=>exportFile(type,indices),get document(){return documentLayout;},get data(){return data;},setText(text){$('textInput').value=text;render();},resetZoom(){changeZoom(1);},render,toast,refreshExportButtons};
