@@ -38,6 +38,7 @@ button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visi
 /* ---------- bar 2 · tools ---------- */
 .gn-tools.canvas-toolbar{flex-shrink:0;display:flex;flex-wrap:nowrap;align-items:center;gap:4px;min-height:54px;padding:4px 12px;background:var(--c-bar);border:0;border-bottom:1px solid var(--c-line);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 .gn-tools::-webkit-scrollbar{display:none}
+.gn-tools.canvas-toolbar>.gn-toolset{margin-left:auto}.gn-tools.canvas-toolbar>.gn-context{margin-right:auto}
 .gn-toolset{display:flex;align-items:center;gap:2px;flex-shrink:0}
 .gn-toolset .pdf-toolbar{display:contents;margin:0;padding:0;border:0;background:none}
 .gn-toolset .pdf-toolbar[hidden]{display:none!important}
