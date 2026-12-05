@@ -12,6 +12,7 @@
 
 1. เปิด <https://script.google.com> ด้วย**บัญชีโรงเรียน** แล้วกด **New project** ตั้งชื่อเช่น `FastNotes Classroom`
 2. ลบโค้ดเดิมใน `Code.gs` แล้ววางโค้ดจาก [Code.gs](Code.gs)
+   แล้วกด **Services (+)** ทางซ้าย → เลือก **Google Classroom API** → **Add** (เป็นการเปิด Classroom API ให้โปรเจกต์ ถ้าข้ามขั้นนี้จะขึ้น `Google Classroom API has not been used in project …`)
 3. ⚙️ **Project Settings** → ติ๊ก **Show "appsscript.json" manifest file in editor**
    จากนั้นเปิด `appsscript.json` แล้ววางเนื้อหาจาก [appsscript.json](appsscript.json) ทับทั้งหมด
 4. เลือกฟังก์ชัน `setupKey` แล้วกด **Run** ครั้งแรกจะมีหน้าขอสิทธิ์ ให้กด **Allow**
@@ -46,6 +47,7 @@
 |---|---|
 | `รหัสไม่ถูกต้อง` | คัดลอกรหัสจาก Log ใหม่ หรือรัน `setupKey` อีกครั้งแล้วใส่รหัสใหม่ |
 | `ยังไม่ได้รัน setupKey` | รัน `setupKey` ใน Apps Script |
+| `Google Classroom API has not been used in project …` | กด **Services (+)** → **Google Classroom API** → **Add** แล้วรอ 1–2 นาที |
 | เชื่อมต่อไม่ได้ / Failed to fetch | เช็กว่า URL ลงท้าย `/exec` และ Deploy แบบ *Anyone* |
 | แก้โค้ดแล้วไม่เปลี่ยน | **Deploy → Manage deployments → ✏️ → Version: New version → Deploy** |
 | `The caller does not have permission` | ยังไม่ได้วาง `appsscript.json` แล้ว Run ใหม่เพื่อกด Allow |
