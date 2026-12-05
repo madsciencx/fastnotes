@@ -371,3 +371,7 @@ dialog select,dialog input[type=text],dialog input[type=url],dialog input[type=p
 .openrouter-key{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:stretch}
 .sidebar .openrouter-key .button{width:auto;min-width:0;margin:0;white-space:nowrap}
 .openrouter-box select{min-width:0;max-width:100%}
+#sidebarToggle{display:none!important}
+.ai-answers [role=status]:empty{display:none}
+.openrouter-get{float:right;font-weight:600}
+.sidebar #copyAiPrompt.copied,.sidebar #copyAiPrompt.copied:disabled{background:#dcfce7;border-color:#22c55e;color:#15803d}

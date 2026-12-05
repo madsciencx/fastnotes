@@ -9,10 +9,10 @@
   <meta name="description" content="พิมพ์ด้วยลายมือของคุณ ปรับน้ำหนักเส้นและแนวขึ้นลงรายบรรทัด แล้วส่งออกเป็น PDF หรือภาพ">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%2333435f'/%3E%3Cpath d='M14 42Q22 18 32 33T52 22M13 49Q30 39 51 45' fill='none' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css?v=learning-hub1">
-  <script defer src="science.js?v=numeric-punctuation1"></script><script defer src="engine.js?v=aa2"></script><script defer src="element-model.js"></script><script defer src="vector-ink.js?v=1"></script><script defer src="export.js?v=smooth-vector1"></script><script defer src="pdf-model.js?v=pages1"></script><script defer src="preferences.js?v=drift1"></script><script defer src="answer-lines.js?v=pale-rules1"></script><script defer src="vendor/tesseract/tesseract.min.js"></script><script defer src="questions.js?v=pale-rules1"></script><script defer src="vendor/pdf-lib/pdf-lib.min.js"></script><script defer src="image-document.js?v=speed-select2"></script><script defer src="table-answers.js?v=table4"></script><script defer src="preview-text.js?v=watch2"></script><script defer src="identity-fields.js?v=name-space1"></script><script defer src="pdf-editor.js?v=onetap1"></script><script defer src="element-editor.js?v=lasso2"></script><script defer src="answer-panel.js?v=pages1"></script><script defer src="openrouter.js?v=or2"></script><script defer src="highlighter.js?v=pages1"></script><script defer src="app.js?v=ai1"></script>
+  <script defer src="science.js?v=numeric-punctuation1"></script><script defer src="engine.js?v=aa2"></script><script defer src="element-model.js"></script><script defer src="vector-ink.js?v=1"></script><script defer src="export.js?v=smooth-vector1"></script><script defer src="pdf-model.js?v=pages1"></script><script defer src="preferences.js?v=drift1"></script><script defer src="answer-lines.js?v=pale-rules1"></script><script defer src="vendor/tesseract/tesseract.min.js"></script><script defer src="questions.js?v=pale-rules1"></script><script defer src="vendor/pdf-lib/pdf-lib.min.js"></script><script defer src="image-document.js?v=speed-select2"></script><script defer src="table-answers.js?v=table4"></script><script defer src="preview-text.js?v=watch2"></script><script defer src="identity-fields.js?v=name-space1"></script><script defer src="pdf-editor.js?v=onetap1"></script><script defer src="element-editor.js?v=lasso2"></script><script defer src="answer-panel.js?v=copy1"></script><script defer src="openrouter.js?v=or3"></script><script defer src="highlighter.js?v=pages1"></script><script defer src="app.js?v=ai1"></script>
   <script defer src="workspace-ui.js?v=clean1"></script><script defer src="goodnotes-ui.js?v=clean1"></script><script defer src="page-overview.js?v=panel2"></script><script defer src="classroom.js?v=5"></script>
   <link rel="stylesheet" href="highlighter.css?v=1">
-  <link rel="stylesheet" href="goodnotes-ui.css?v=or2">
+  <link rel="stylesheet" href="goodnotes-ui.css?v=or3">
 </head>
 <body>
   <!-- Row 1 · navigation bar -->
@@ -96,25 +96,23 @@
         <div class="answer-jump"><label for="answerJump">ไปที่ข้อ</label><select id="answerJump" aria-label="ไปยังคำตอบรายข้อ"><option value="">ยังไม่มีช่องคำตอบ</option></select></div><div id="questionAnswerList"></div>
       </section>
       </div>
-      <div id="aiPanel" role="tabpanel" aria-labelledby="aiTab" hidden><p id="aiEmpty" class="panel-empty">เปิดใบงาน แล้วค้นหาเส้นคำตอบก่อนนำเข้าคำตอบจาก AI</p><section id="aiAnswers" class="control-section ai-answers" hidden>
+      <div id="aiPanel" role="tabpanel" aria-labelledby="aiTab" hidden><p id="aiEmpty" class="panel-empty">เปิดใบงานก่อน</p><section id="aiAnswers" class="control-section ai-answers" hidden>
         <div class="openrouter-box">
           <div class="section-heading"><h2>สร้างคำตอบด้วย AI ฟรี</h2></div>
-          <p class="document-note">ใช้ API Key ของคุณจาก <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a> คีย์เก็บไว้ในเบราว์เซอร์นี้เท่านั้น และส่งไปที่ OpenRouter อย่างเดียว</p>
-          <label for="orKey">OpenRouter API Key</label><div class="openrouter-key"><input id="orKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…"><button id="orShowKey" class="button secondary" type="button">แสดง</button><button id="orForget" class="button secondary" type="button">ลบ</button></div>
+          <label for="orKey">OpenRouter API Key <a class="openrouter-get" href="https://openrouter.ai/keys" target="_blank" rel="noopener">รับคีย์</a></label><div class="openrouter-key"><input id="orKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…"><button id="orShowKey" class="button secondary" type="button">แสดง</button><button id="orForget" class="button secondary" type="button">ลบ</button></div>
           <label for="orModel">โมเดลฟรี</label><select id="orModel"><option>กำลังโหลดรายชื่อโมเดล…</option></select>
           <button id="orGenerate" class="button primary" type="button">สร้างคำตอบด้วย AI</button>
-          <p id="orStatus" class="document-note" role="status">โมเดลที่ “อ่านภาพได้” จะเห็นโจทย์จากหน้าใบงาน · โมเดลฟรีมีโควตาจำกัดต่อวัน</p>
+          <p id="orStatus" class="document-note" role="status"></p>
         </div>
         <div class="section-heading"><h2>นำเข้าคำตอบจาก AI</h2></div>
-        <p class="document-note">ส่งใบงานและพรอมต์นี้ให้ AI หากมีสไลด์ให้แนบประกอบ แล้วนำคำตอบ JSON กลับมาวางที่นี่</p>
         <a id="aiOriginalPdf" class="button secondary" download>ดาวน์โหลดไฟล์ต้นฉบับ</a><a id="aiPdfCopy" class="button secondary" download hidden>ดาวน์โหลดเป็น PDF สำหรับ AI</a>
-        <label for="aiPrompt">พรอมต์สำหรับ AI</label><textarea id="aiPrompt" readonly rows="5"></textarea>
+        <textarea id="aiPrompt" readonly rows="5" hidden aria-label="พรอมต์สำหรับ AI"></textarea>
         <button id="copyAiPrompt" class="button secondary" disabled>คัดลอกพรอมต์</button>
         <label for="aiAnswerInput">คำตอบที่ได้จาก AI</label><textarea id="aiAnswerInput" maxlength="200000" rows="7" spellcheck="false" placeholder='{"answers":[{"question":"1","page":1,"answer":"คำตอบ"}]}'></textarea>
         <label id="aiAnswerSetField" for="aiAnswerSet" hidden>ชุดคำตอบที่จะนำเข้า<select id="aiAnswerSet"></select></label>
         <label class="checkbox"><input id="replaceAiAnswers" type="checkbox">แทนที่ข้อที่มีคำตอบแล้วด้วย</label>
         <button id="importAiAnswers" class="button primary" disabled>นำเข้าคำตอบตามเลขข้อ</button>
-        <p id="aiImportStatus" class="document-note" role="status">กรอกเฉพาะข้อที่จับคู่ได้ ข้อที่มีคำตอบแล้วจะคงไว้จนกว่าจะเลือกแทนที่</p>
+        <p id="aiImportStatus" class="document-note" role="status"></p>
       </section></div>
       <div class="sidebar-bottom">ประมวลผลในอุปกรณ์ของคุณ · ส่งออกงานก่อนปิดหน้า</div>
       <span id="sourceCount" hidden></span><button id="previewToggle" hidden>ดูหน้ากระดาษ</button>

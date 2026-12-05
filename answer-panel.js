@@ -61,7 +61,16 @@ layout ช่วยบอกพื้นที่: list เป็นรายก
   function init(opts){
     options=opts;
     $('aiAnswerInput').addEventListener('input',()=>{setInput=null;$('aiAnswerSetField').hidden=true;$('aiAnswerSet').replaceChildren();});
-    $('copyAiPrompt').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('aiPrompt').value);options.toast('คัดลอกพรอมต์แล้ว นำไปใช้พร้อมไฟล์ใบงานใน AI');}catch{$('aiPrompt').focus();$('aiPrompt').select();options.toast('เลือกพรอมต์ให้แล้ว คัดลอกข้อความนี้ได้');}});
+    let copiedTimer=0;
+    $('copyAiPrompt').addEventListener('click',async()=>{
+      const text=$('aiPrompt').value,button=$('copyAiPrompt');let ok=false;
+      try{await navigator.clipboard.writeText(text);ok=true;}catch{
+        const temp=document.createElement('textarea');temp.value=text;temp.setAttribute('readonly','');temp.style.cssText='position:fixed;opacity:0;top:0;left:0';document.body.append(temp);temp.select();try{ok=document.execCommand('copy');}catch{}temp.remove();
+      }
+      if(!ok){options.toast('คัดลอกไม่ได้');return;}
+      clearTimeout(copiedTimer);button.classList.add('copied');button.textContent='✓ คัดลอกแล้ว';
+      copiedTimer=setTimeout(()=>{button.classList.remove('copied');button.textContent='คัดลอกพรอมต์';},2000);
+    });
     $('importAiAnswers').addEventListener('click',()=>{
       options.flush();
       try{
@@ -85,7 +94,7 @@ layout ช่วยบอกพื้นที่: list เป็นรายก
   function reset(){
     if(originalUrl)URL.revokeObjectURL(originalUrl);if(pdfUrl)URL.revokeObjectURL(pdfUrl);originalUrl=pdfUrl=null;originalName='';lastPrompt='';setInput=null;entries.clear();
     $('questionAnswerList').replaceChildren();$('questionAnswerCount').textContent='0 ช่อง';$('aiPrompt').value='';$('aiAnswerInput').value='';$('aiAnswerSet').replaceChildren();$('aiAnswerSetField').hidden=true;$('replaceAiAnswers').checked=false;
-    $('aiOriginalPdf').removeAttribute('href');$('aiPdfCopy').removeAttribute('href');$('copyAiPrompt').disabled=true;$('importAiAnswers').disabled=true;$('aiImportStatus').textContent='กรอกเฉพาะข้อที่จับคู่ได้ ข้อที่มีคำตอบแล้วจะคงไว้จนกว่าจะเลือกแทนที่';
+    $('aiOriginalPdf').removeAttribute('href');$('aiPdfCopy').removeAttribute('href');$('copyAiPrompt').disabled=true;$('importAiAnswers').disabled=true;$('aiImportStatus').textContent='';
   }
   root.AnswerPanel={init,sync,focus,reset};
 })(window);
