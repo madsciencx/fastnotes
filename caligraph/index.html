@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#16181d">
+  <meta name="color-scheme" content="dark">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap">
+  <title>FastNote · Caligraph</title>
+  <meta name="description" content="พิมพ์ด้วยลายมือของคุณ ปรับน้ำหนักเส้นและแนวขึ้นลงรายบรรทัด แล้วส่งออกเป็น PDF หรือภาพ">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%2333435f'/%3E%3Cpath d='M14 42Q22 18 32 33T52 22M13 49Q30 39 51 45' fill='none' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css?v=learning-hub1">
+  <script defer src="science.js?v=numeric-punctuation1"></script><script defer src="engine.js?v=narrow2"></script><script defer src="element-model.js"></script><script defer src="vector-ink.js?v=1"></script><script defer src="export.js?v=smooth-vector1"></script><script defer src="pdf-model.js?v=pages1"></script><script defer src="preferences.js?v=drift1"></script><script defer src="answer-lines.js?v=items4-rules1"></script><script defer src="../vendor/tesseract/tesseract.min.js"></script><script defer src="questions.js?v=items4-rules1"></script><script defer src="../vendor/pdf-lib/pdf-lib.min.js"></script><script defer src="image-document.js?v=speed-select2"></script><script defer src="table-answers.js?v=table4"></script><script defer src="preview-text.js?v=watch2"></script><script defer src="identity-fields.js?v=name-space1"></script><script defer src="pdf-editor.js?v=edge1"></script><script defer src="element-editor.js?v=lasso2"></script><script defer src="answer-panel.js?v=copy1"></script><script defer src="openrouter.js?v=bar2"></script><script defer src="highlighter.js?v=pages1"></script><script defer src="app.js?v=ai1"></script>
+  <script defer src="workspace-ui.js?v=clean1"></script><script defer src="goodnotes-ui.js?v=undo1"></script><script defer src="page-overview.js?v=bar1"></script><script defer src="classroom.js?v=5"></script>
+  <link rel="stylesheet" href="highlighter.css?v=1">
+  <link rel="stylesheet" href="goodnotes-ui.css?v=bar3">
+  <link rel="stylesheet" href="dark.css?v=4">
+</head>
+<body>
+  <!-- Row 1 · navigation bar -->
+  <header class="topbar gn-nav">
+    <div class="gn-nav-side">
+      <button id="pagesButton" class="gn-icon" aria-haspopup="dialog" aria-controls="pageOverview" aria-expanded="false" title="ดูทุกหน้า · เลือกส่งออกหรือลบ"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></button>
+      <button id="sidebarToggle" class="gn-icon" aria-controls="workspaceSidebar" aria-expanded="false" title="แผงคำตอบและ AI"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15M5.5 8h2m-2 3h2"/></svg></button>
+      <button id="shareButton" class="gn-icon" aria-haspopup="dialog" aria-controls="sharePopover" aria-expanded="false" title="แชร์และส่งออก"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5m-4 4 4-4 4 4M7 10.5H5.5v10h13v-10H17"/></svg></button>
+    </div>
+    <div class="topnote gn-title"><strong id="activeDocumentTitle">กระดาษเปล่า</strong><span id="workflowProgress">พร้อมเขียน</span></div>
+    <div class="gn-nav-side gn-nav-right">
+      <button id="gnUndo" class="gn-icon" aria-label="ย้อนกลับ" title="ย้อนกลับ" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+      <button id="gnRedo" class="gn-icon" aria-label="ทำซ้ำ" title="ทำซ้ำ" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5m5 5H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+<button id="clearTop" class="gn-icon" title="ล้าง PDF / ภาพ" aria-label="ล้าง PDF / ภาพ" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6.5h15M9.5 6.5V4.5h5v2M6.5 6.5l1 13h9l1-13M10.5 10.5v6M13.5 10.5v6"/></svg></button><button id="aiSettingsButton" class="gn-icon" aria-haspopup="dialog" aria-controls="aiSettingsPopover" aria-expanded="false" title="ตั้งค่า" aria-label="ตั้งค่า"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <button id="classroomButton" class="gn-icon gn-classroom" aria-haspopup="dialog" aria-controls="classroomDialog" title="นำเข้างานจาก Google Classroom"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="10.5" r="2.2"/><path d="M8 16.5c.8-1.8 2.2-2.6 4-2.6s3.2.8 4 2.6"/></svg><span>Classroom</span></button>
+      <button id="uploadPdf" class="gn-icon open-document" aria-label="เปิด PDF หรือภาพ" title="เปิด PDF หรือภาพ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8zM14 3v5h5M12 11v6m-3-3h6"/></svg></button>
+    </div>
+  </header>
+
+  <!-- Row 3 · tools -->
+  <div class="gn-tools canvas-toolbar" role="toolbar" aria-label="เครื่องมือ">
+    <div class="gn-toolset">
+      <button id="penTool" class="gn-tool" aria-pressed="true" aria-haspopup="dialog" aria-controls="penPopover" title="ปากกาลายมือ · แตะอีกครั้งเพื่อตั้งค่า"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19.5 6 15 16.5 4.5a2.1 2.1 0 0 1 3 3L9 18z"/><path d="m14.5 6.5 3 3"/><path class="gn-tool-line" d="M3.5 22h17"/></svg><span class="gn-tool-label">ลายมือ</span></button>
+      <button id="eraserTool" class="gn-tool" aria-pressed="false" title="ยางลบไฮไลต์"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 19 11.3-11.3a1.6 1.6 0 0 0 0-2.3l-1.7-1.7a1.6 1.6 0 0 0-2.3 0L3.7 15.3a1.6 1.6 0 0 0 0 2.3L5.1 19z"/><path d="m9.5 9.5 5 5M8 19h12"/></svg><span class="gn-tool-label">ยางลบ</span></button>
+      <button id="highlighterToggle" class="gn-tool" aria-pressed="false" title="ไฮไลต์"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 13.5 6.5-9.6a1.4 1.4 0 0 1 2-.3l2.2 1.6a1.4 1.4 0 0 1 .3 2L13.5 16.5z"/><path d="M9 13.5 7.5 17l1.6 1.2 4.4-1.7"/><path class="gn-tool-line" d="M3.5 22h17"/></svg><span class="gn-tool-label">ไฮไลต์</span></button>
+      <button id="elementToggle" class="gn-tool" aria-pressed="false" title="บ่วงบาศ · เลื่อนตัวอักษร"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12.5" cy="9.5" rx="8" ry="5.5" stroke-dasharray="2.6 2.2"/><path d="M7.5 13.5c-1.6 1.4-1.8 3.4-.6 4.6 1 1 2.6.8 3.1 2.4"/></svg><span class="gn-tool-label">บ่วงบาศ</span></button>
+      <button id="aiTool" class="gn-tool" aria-pressed="false" aria-controls="workspaceSidebar" title="คำตอบรายข้อ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.75" cy="6.5" r="1.2"/><circle cx="4.75" cy="12" r="1.2"/><circle cx="4.75" cy="17.5" r="1.2"/></svg><span class="gn-tool-label">คำตอบ</span></button>
+      <span id="pdfToolbar" class="pdf-toolbar" hidden><span id="pdfFilename"></span><button id="addBoxToolbar" class="gn-tool" title="เพิ่มกล่องข้อความ"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M8 9h8m-4 0v7"/></svg><span class="gn-tool-label">กล่องข้อความ</span></button><button id="detectTop" class="gn-tool" title="ค้นหาเส้นคำตอบ" aria-label="ค้นหาเส้นคำตอบ" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><span class="gn-tool-label">ค้นหา</span></button><button id="aiPopButton" class="gn-tool" aria-haspopup="dialog" aria-controls="aiPopover" aria-expanded="false" title="AI · สร้างหรือวางคำตอบ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3.5 12.6 8a3 3 0 0 0 1.9 1.9L19 11.5l-4.5 1.6a3 3 0 0 0-1.9 1.9L11 19.5 9.4 15a3 3 0 0 0-1.9-1.9L3 11.5l4.5-1.6A3 3 0 0 0 9.4 8z"/><path d="M18.5 3v3.5M16.75 4.75h3.5"/></svg><span class="gn-tool-label">AI</span></button></span>
+    </div>
+    <span class="gn-divider" aria-hidden="true"></span>
+    <div class="gn-context">
+      <div id="penOptions" class="gn-pen-options">
+        <div class="gn-weights" role="group" aria-label="ความหนาเส้น">
+          <button class="gn-weight" data-weight="1.4" aria-label="เส้นบาง"><i style="--w:2px"></i></button>
+          <button class="gn-weight" data-weight="2.6" aria-label="เส้นกลาง"><i style="--w:3.5px"></i></button>
+          <button class="gn-weight" data-weight="3.4" aria-label="เส้นหนา"><i style="--w:5px"></i></button>
+        </div>
+        <div class="swatches" role="group" aria-label="สีหมึก"><button class="swatch active" data-ink="#0000FF" style="--swatch:#0000FF" aria-label="น้ำเงิน"></button><button class="swatch" data-ink="#FF0000" style="--swatch:#FF0000" aria-label="แดง"></button><button class="swatch" data-ink="#01753A" style="--swatch:#01753A" aria-label="เขียว"></button><button class="swatch" data-ink="#E91EBE" style="--swatch:#E91EBE" aria-label="ชมพู"></button><button class="swatch" data-ink="#000000" style="--swatch:#000000" aria-label="ดำ"></button><button class="swatch" data-ink="#3D2E8C" style="--swatch:#3D2E8C" aria-label="ม่วง"></button><button class="swatch" data-ink="#2A7FA8" style="--swatch:#2A7FA8" aria-label="ฟ้าเข้ม"></button><button class="swatch" data-ink="#03458F" style="--swatch:#03458F" aria-label="น้ำเงินเข้ม"></button><label class="gn-color-pick" title="เลือกสีหมึกเอง"><input type="color" id="ink" value="#0000FF" aria-label="เลือกสีหมึกเอง"></label></div>
+      </div>
+      <div id="highlighterControls" aria-label="ตั้งค่าไฮไลต์" hidden>
+        <label class="highlight-field gn-mini-range" title="ขนาด"><span class="gn-dot-s"></span><input id="highlightSize" type="range" min="4" max="80" value="22" step="1"><output id="highlightSizeOut">22 px</output></label>
+        <div class="highlight-colors" aria-label="สีไฮไลต์"><button class="highlight-color" style="--highlight-color:#ffff00" data-highlight-color="#ffff00" aria-label="ไฮไลต์เหลือง" aria-pressed="false"></button><button class="highlight-color" style="--highlight-color:#b1ff00" data-highlight-color="#b1ff00" aria-label="ไฮไลต์เขียว" aria-pressed="false"></button><button class="highlight-color" style="--highlight-color:#8fffff" data-highlight-color="#8fffff" aria-label="ไฮไลต์ฟ้า" aria-pressed="false"></button><button class="highlight-color" style="--highlight-color:#d287ff" data-highlight-color="#d287ff" aria-label="ไฮไลต์ม่วง" aria-pressed="false"></button><button class="highlight-color" style="--highlight-color:#ffc900" data-highlight-color="#ffc900" aria-label="ไฮไลต์เหลืองทอง" aria-pressed="false"></button><button class="highlight-color" style="--highlight-color:#ffabef" data-highlight-color="#ffabef" aria-label="ไฮไลต์ชมพู" aria-pressed="false"></button><label class="gn-color-pick" title="เลือกสีไฮไลต์เอง"><input id="highlightColor" type="color" value="#ffff00" aria-label="เลือกสีไฮไลต์เอง"></label></div>
+        <label class="highlight-field gn-mini-range" title="ความเข้ม"><span class="gn-opacity-icon"></span><input id="highlightOpacity" type="range" min="10" max="60" value="30" step="1"><output id="highlightOpacityOut">30%</output></label>
+        <label class="highlight-field gn-switch-field"><input id="highlightStraight" type="checkbox" role="switch">เส้นตรง</label>
+        <button id="highlightErase" class="gn-hidden-proxy" aria-pressed="false" tabindex="-1">ยางลบไฮไลต์</button><button id="highlightUndo" class="gn-hidden-proxy" tabindex="-1" disabled>ย้อนกลับ</button><button id="highlightRedo" class="gn-hidden-proxy" tabindex="-1" disabled>ทำซ้ำ</button>
+        <span id="highlightStatus" role="status">ลากเพื่อไฮไลต์ · กด Esc เพื่อกลับไปพิมพ์</span>
+      </div>
+      <div class="element-toolbar"><div id="elementControls" hidden><span id="elementStatus" role="status">แตะตัวอักษร หรือครอบเลือกบนกระดาษ</span><div class="element-actions"><button id="elementUndo" class="gn-hidden-proxy" tabindex="-1" disabled>ย้อนกลับ</button><button id="elementRedo" class="gn-hidden-proxy" tabindex="-1" disabled>ทำซ้ำ</button><button id="lassoShape" class="gn-chip" aria-pressed="true" title="สลับวิธีครอบเลือก">วาดอิสระ</button><button id="elementReset" class="gn-chip" disabled>คืนค่าที่เลือก</button><button id="elementResetAll" class="gn-chip" disabled>คืนค่าทั้งหมด</button></div><p>ลากตัวอักษร สระ หรือวรรณยุกต์ได้แยกกัน · วาดวงรอบเพื่อเลือกหลายชิ้น · ปุ่มลูกศรขยับละเอียด (Shift = 10 px)</p></div></div>
+    </div>
+  </div>
+
+  <div id="aiPopover" class="gn-popover ai-settings" role="dialog" aria-label="AI" hidden>
+    <div class="section-heading"><h2>สร้างคำตอบด้วย AI ฟรี</h2></div>
+    <label for="orModel">โมเดลฟรี</label><select id="orModel"><option>กำลังโหลดรายชื่อโมเดล…</option></select>
+    <button id="orGenerate" class="button primary" type="button">สร้างคำตอบด้วย AI</button>
+    <p id="orStatus" class="document-note" role="status"></p>
+    <p id="aiEmpty" class="panel-empty" hidden></p><section id="aiAnswers" class="ai-answers" hidden>
+        <div class="section-heading"><h2>วางคำตอบจาก AI อื่น</h2></div>
+        
+        <textarea id="aiPrompt" readonly rows="5" hidden aria-label="พรอมต์สำหรับ AI"></textarea>
+        <button id="copyAiPrompt" class="button secondary" disabled>คัดลอกพรอมต์</button>
+        <label for="aiAnswerInput">คำตอบที่ได้จาก AI</label><textarea id="aiAnswerInput" maxlength="200000" rows="7" spellcheck="false" placeholder='{"answers":[{"question":"1","page":1,"answer":"คำตอบ"}]}'></textarea>
+        <label id="aiAnswerSetField" for="aiAnswerSet" hidden>ชุดคำตอบที่จะนำเข้า<select id="aiAnswerSet"></select></label>
+        <label class="checkbox"><input id="replaceAiAnswers" type="checkbox">แทนที่ข้อที่มีคำตอบแล้วด้วย</label>
+        <button id="importAiAnswers" class="button primary" disabled>นำเข้าคำตอบตามเลขข้อ</button>
+        <p id="aiImportStatus" class="document-note" role="status"></p>
+        </section>
+  </div>
+  <div id="aiSettingsPopover" class="gn-popover ai-settings" role="dialog" aria-label="ตั้งค่า" hidden>
+    <div class="section-heading"><h2>ตั้งค่า</h2></div>
+    <label for="orKey">OpenRouter API Key <a class="openrouter-get" href="https://openrouter.ai/keys" target="_blank" rel="noopener">รับคีย์</a></label><div class="openrouter-key"><input id="orKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…"><button id="orShowKey" class="button secondary" type="button">แสดง</button><button id="orForget" class="button secondary" type="button">ลบ</button></div>
+    <div id="studentProfile" class="student-profile"><div class="section-heading"><h2>ข้อมูลผู้เรียน</h2></div><div class="identity-grid">
+                <label>ชื่อ<input id="student-givenName" autocomplete="given-name" maxlength="60"></label>
+                <label>นามสกุล<input id="student-surname" autocomplete="family-name" maxlength="60"></label>
+                <label>ห้อง<input id="student-room" inputmode="numeric" maxlength="60"></label>
+                <label>เลขที่<input id="student-number" inputmode="numeric" maxlength="60"></label>
+              </div></div>
+  </div>
+  <main class="workspace"><button id="sidebarBackdrop" class="sidebar-backdrop" aria-label="ปิดแผงด้านข้าง" tabindex="-1" hidden></button>
+    <aside id="workspaceSidebar" class="sidebar" aria-label="คำตอบ และ AI">
+      <div class="sidebar-heading"><div class="sidebar-title"><button id="sidebarClose" class="gn-text-btn" aria-label="ซ่อนแผงด้านข้าง">ปิด</button><strong>ใบงานของฉัน</strong><span class="gn-spacer"></span></div>
+      <div class="workspace-tabs" role="tablist" aria-label="แผงด้านข้าง"><button id="workTab" role="tab" aria-controls="workPanel" aria-selected="true" data-panel="work">คำตอบ</button><button id="aiTab" role="tab" aria-controls="aiPanel" aria-selected="false" tabindex="-1" data-panel="ai">AI</button></div></div>
+      <div id="workPanel" role="tabpanel" aria-labelledby="workTab">
+        <section class="control-section writing blank-writing"><div id="documentTextEditor">
+        <div class="section-heading"><label for="textInput">ข้อความ</label><button id="sampleButton" class="text-button">ใส่ตัวอย่าง</button></div>
+        <textarea id="textInput" maxlength="10000" spellcheck="false" placeholder="พิมพ์หรือวางข้อความไทย–อังกฤษที่นี่…" aria-describedby="textHint"></textarea>
+        <div class="text-foot"><span id="charCount">0 ตัวอักษร</span><span id="textHint">ตัดบรรทัดให้อัตโนมัติ</span></div>
+        </div></section>
+        <section id="worksheetSetup" class="control-section worksheet-setup">
+          <input id="pdfInput" type="file" accept="application/pdf,.pdf,image/*,.heic,.heif,.hif,.tif,.tiff" hidden><p id="pdfStatus" class="document-note" role="status">กระดาษเปล่า · แตะกล่องเพื่อพิมพ์ หรือเพิ่มกล่องข้อความ</p>
+          <section id="identityControls" class="identity-controls" hidden>
+            
+            <div class="identity-buttons"><button id="fillIdentity" class="button secondary">กรอกชื่อ–สกุล ห้อง เลขที่</button><button id="fillRoomNumber" class="button secondary">กรอกห้อง เลขที่</button></div>
+            <p id="identityStatus" class="document-note" role="status"></p>
+          </section>
+          <div id="answerControls" hidden><button id="detectAnswers" class="button secondary">⌕ ค้นหาเส้นคำตอบ</button><p id="answerStatus" class="document-note" role="status"></p></div>
+          <button id="clearPdf" class="button secondary danger" hidden>ล้าง PDF / ภาพ</button>
+        </section>
+        <section id="questionAnswers" class="control-section question-answers" hidden>
+        <div class="section-heading"><h2>คำตอบรายข้อ</h2><span id="questionAnswerCount"></span></div>
+        <p id="questionAnswerEmpty" class="document-note">กด “ค้นหาเส้นคำตอบ” เพื่อสร้างรายการเลขข้อ หรือเพิ่มกล่องแล้วระบุเลขข้อเอง</p>
+        <div class="answer-jump"><label for="answerJump">ไปที่ข้อ</label><select id="answerJump" aria-label="ไปยังคำตอบรายข้อ"><option value="">ยังไม่มีช่องคำตอบ</option></select></div><div id="questionAnswerList"></div>
+      </section>
+      </div>
+      <div id="aiPanel" role="tabpanel" aria-labelledby="aiTab" hidden></div>
+      <div class="sidebar-bottom">ประมวลผลในอุปกรณ์ของคุณ · ส่งออกงานก่อนปิดหน้า</div>
+      <span id="sourceCount" hidden></span><button id="previewToggle" hidden>ดูหน้ากระดาษ</button>
+    </aside>
+    <section class="preview-area" aria-label="หน้ากระดาษ">
+      <div id="notice" class="notice" hidden></div>
+      <div class="paper-scroll" id="paperScroll"><div class="page-stack" id="pages"><div class="loading">กำลังเตรียมลายมือของคุณ…</div></div></div>
+      <footer class="preview-footer gn-pill">
+        <div id="quickFormat" class="quick-format" aria-label="ปรับข้อความที่เลือก">
+          <span id="selectionContext" class="selection-context">ข้อความบนกระดาษ</span>
+          <label>ขนาด <input id="quickSize" type="number" min="4" max="64" step="0.5" aria-label="ขนาดตัวอักษรที่เลือก"></label>
+          <label>หนา <input id="quickWeight" type="number" min="0.5" max="3.5" step="0.05" aria-label="ความหนาเส้นที่เลือก"></label>
+          <label>บรรทัด <input id="quickLineHeight" type="number" min="0.8" max="10" step="0.05" aria-label="ระยะบรรทัดที่เลือก"></label>
+          <button id="savePreference" class="gn-chip">บันทึกค่าลายมือ</button><button id="applyPreference" class="gn-chip primary" disabled>ใช้ค่าลายมือ</button><div id="quickBoxActions"><div class="box-actions"><button id="fitBox" class="gn-chip">พอดีข้อความ</button><button id="duplicateBox" class="gn-chip">ทำสำเนา</button><button id="deleteBox" class="gn-chip danger">ลบกล่อง</button></div></div>
+        </div>
+        <span class="gn-spacer"></span>
+        <div id="answerNavigation" hidden><button id="previousAnswer" class="gn-pill-btn" aria-label="ข้อก่อน">‹ ข้อ</button><button id="nextAnswer" class="gn-pill-btn" aria-label="ข้อถัดไป">ข้อ ›</button><span class="gn-pill-sep"></span></div>
+        <div class="page-navigation"><button id="previousPage" class="gn-pill-btn" aria-label="หน้าก่อนหน้า">‹</button><label for="pdfPageSelect"><span class="gn-sr">หน้า</span><select id="pdfPageSelect" aria-label="หน้าเอกสาร"></select></label><button id="nextPage" class="gn-pill-btn" aria-label="หน้าถัดไป">›</button></div>
+        <span class="gn-pill-sep"></span>
+        <div class="preview-tools"><button id="zoomOut" class="gn-pill-btn" aria-label="ย่อหน้ากระดาษ">−</button><button id="zoomLabel" class="gn-pill-btn zoom-fit" aria-label="คืนซูมเป็นพอดีหน้า" title="แตะเพื่อกลับเป็นพอดีหน้า">พอดีหน้า</button><button id="zoomIn" class="gn-pill-btn" aria-label="ขยายหน้ากระดาษ">+</button></div>
+        <span class="gn-pill-sep gn-wide-only"></span><span id="documentStats" class="gn-wide-only">กำลังเตรียม</span>
+        <span class="live-label" hidden>คลิกข้อความบนกระดาษเพื่อแก้ไข</span><button id="settingsToggle" class="mobile-settings" hidden>ปรับลายมือ</button>
+      </footer>
+    </section>
+  </main>
+
+  <!-- Pen popover: handwriting settings (GoodNotes-style tool popover) -->
+  <div id="penPopover" class="gn-popover" role="dialog" aria-label="ปากกาลายมือ" hidden>
+    <div class="gn-pop-title">ปากกาลายมือ</div>
+    <div class="gn-pop-body">
+      <div class="gn-pop-preview" aria-hidden="true"><svg viewBox="0 0 240 70"><path d="M20 48c18-30 38-34 52-16s30 22 48 0 36-26 52-6 28 18 48 4" fill="none" stroke-linecap="round"/></svg></div>
+      <div class="gn-group-label">ลายมือและช่องไฟ</div>
+      <section class="control-section basic-style gn-list">
+        <div class="slider-control"><label for="weight">ความหนาเส้น <output id="weightOut"></output></label><div class="slider-line"><span class="weight-thin">ก</span><input id="weight" type="range" min="0.5" max="3.5" step="0.05" value="1.7"><span class="weight-bold">ก</span></div></div>
+        <div class="slider-control"><label for="size">ขนาดตัวอักษร <output id="sizeOut"></output></label><input id="size" type="range" min="4" max="64" step="0.5" value="9.5"></div>
+        <div class="slider-control"><label for="trend">แนวขึ้น–ลงทั้งบรรทัด <output id="trendOut"></output></label><input id="trend" type="range" min="0" max="100" value="70"><div class="control-hint">แนวใหม่ทุกบรรทัด รวมบรรทัดที่ตัดเอง</div></div>
+        <div class="slider-control"><label for="drift">ตัวอักษรยกขึ้น–ลงทีละน้อย <output id="driftOut"></output></label><input id="drift" type="range" min="0" max="100" value="100"><div class="control-hint">ตัวที่ติดกันสูงใกล้กัน แล้วค่อยๆ ไต่ขึ้นหรือลงไปตามแถว</div></div>
+        <div class="slider-control"><label for="lineHeight">ระยะบรรทัด <output id="lineHeightOut"></output></label><input id="lineHeight" type="range" min="0.8" max="10" step="0.05" value="2.1"></div>
+        <div class="slider-control"><label for="spacing">ช่องไฟตัวอักษร <output id="spacingOut"></output></label><input id="spacing" type="range" min="0" max="10" step="0.25" value="3"></div>
+        <div class="slider-control"><label for="englishLetterSpacing">ช่องไฟในคำอังกฤษ <output id="englishLetterSpacingOut"></output></label><input id="englishLetterSpacing" type="range" min="0" max="20" step="0.25" value="1.25" aria-describedby="englishSpacingHint"></div>
+        <div class="slider-control"><label for="englishWordSpacing">ช่องว่างระหว่างคำอังกฤษ <output id="englishWordSpacingOut"></output></label><input id="englishWordSpacing" type="range" min="0.5" max="5" step="0.05" value="3.20" aria-describedby="englishSpacingHint"></div>
+        <p class="control-hint" id="englishSpacingHint">ในคำ: t h e · ระหว่างคำ: the ↔ dog</p>
+      </section>
+      <div class="gn-group-label">ความเหมือนลายมือจริง</div>
+      <section class="control-section gn-list natural-style">
+        <div class="slider-control"><label for="narrow">ตัวอักษรแคบ–เบียด <output id="narrowOut"></output></label><input id="narrow" type="range" min="0" max="100" value="15"><div class="control-hint">แต่ละตัวกว้างไม่เท่ากัน เหมือนเขียนจริง</div></div>
+        <div class="slider-control"><label for="wordGap">เว้นช่องตามคำ <output id="wordGapOut"></output></label><input id="wordGap" type="range" min="0" max="100" value="55"><div class="control-hint">ตัวในคำชิดกัน และเว้นช่องระหว่างคำเป็นบางที่</div></div>
+        <div class="slider-control"><label for="slant">ความเอียงเฉลี่ย <output id="slantOut"></output></label><input id="slant" type="range" min="-10" max="20" step="0.5" value="0"><div class="control-hint">ค่าบวกเอียงขวา ค่าลบเอียงซ้าย</div></div>
+        <div class="slider-control"><label for="lean">เอียงไม่เท่ากันรายคำ <output id="leanOut"></output></label><input id="lean" type="range" min="0" max="100" value="50"></div>
+        <div class="slider-control"><label for="englishExtra">ภาษาอังกฤษยุ่งเพิ่ม <output id="englishExtraOut"></output></label><input id="englishExtra" type="range" min="0" max="100" value="0"><div class="control-hint">0% คือลายมือปกติ (เบียด เอียงคนละทาง) · เพิ่มเพื่อให้ยุ่งกว่านั้น</div></div>
+        <div class="slider-control"><label for="ascender">หัว ไ ใ โ และหาง ป ฝ ฟ ยาว <output id="ascenderOut"></output></label><input id="ascender" type="range" min="0" max="100" value="45"></div>
+      </section>
+      <div class="gn-group-label">ตั้งค่าเพิ่มเติม</div>
+      <details id="rhythmSettings" class="control-section gn-list"><summary>จังหวะลายมือ</summary>
+        <label class="compact-check"><input type="checkbox" id="showTrend">ดูแนวลายมือ</label><div class="section-heading rhythm-reset"><span>รูปแบบการเขียน</span><button id="resetButton" class="text-button">คืนค่า</button></div>
+        <div class="slider-control"><label for="jitter">สูง–ต่ำรายตัว <output id="jitterOut"></output></label><input id="jitter" type="range" min="0" max="100" value="28"></div>
+        <div class="slider-control"><label for="variation">ความต่างของรูปตัวอักษร <output id="variationOut"></output></label><input id="variation" type="range" min="0" max="100" value="65"></div>
+        <button id="shuffleButton" class="button shuffle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3c4 0 6 10 10 10h3M4 17h3c4 0 6-10 10-10h3M17 4l3 3-3 3m0 4 3 3-3 3"/></svg>ลองจังหวะใหม่</button>
+      </details>
+      <details class="control-section gn-list"><summary>ตำแหน่งสระและวรรณยุกต์</summary>
+        <p class="detail-note">เครื่องหมายจะเคลื่อนตามพยัญชนะของมัน</p>
+        <div class="slider-control"><label for="markX">เลื่อนเครื่องหมายบนซ้าย–ขวา <output id="markXOut"></output></label><input id="markX" type="range" min="-3" max="3" step="0.1" value="0"></div>
+        <div class="slider-control"><label for="markGap">ระยะซ้อนเครื่องหมาย <output id="markGapOut"></output></label><input id="markGap" type="range" min="0.3" max="3" step="0.1" value="0.9"></div>
+        <label class="checkbox"><input type="checkbox" id="avoidTails" checked> หลบหางพยัญชนะเมื่อมีสระล่าง</label>
+      </details>
+      <div class="preference-controls gn-list"><p id="preferenceStatus" class="document-note" role="status"></p></div>
+    </div>
+  </div>
+
+  <!-- Share & export popover -->
+  <div id="sharePopover" class="gn-popover" role="dialog" aria-label="แชร์และส่งออก" hidden>
+    <div class="gn-pop-title">แชร์และส่งออก</div>
+    <div class="gn-pop-body">
+      <div class="gn-group-label">ส่งออก</div>
+      <div class="gn-list gn-rows">
+        <button id="downloadPdf" class="gn-row" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8zM14 3v5h5M12 11v6m-3-3 3 3 3-3"/></svg>ส่งออก PDF</button>
+        <button id="downloadPng" class="gn-row" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="m3.5 16 5-5 4 4 3-3 5 5"/><circle cx="15.5" cy="9" r="1.5"/></svg>บันทึกเป็นภาพ</button>
+        <a id="aiOriginalPdf" class="gn-row" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8zM14 3v5h5M12 11v6m-3-3 3 3 3-3"/></svg>ดาวน์โหลดไฟล์ต้นฉบับ</a><a id="aiPdfCopy" class="gn-row" download hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8zM14 3v5h5M12 11v6m-3-3 3 3 3-3"/></svg>ดาวน์โหลดเป็น PDF สำหรับ AI</a>
+      </div>
+      <div class="gn-group-label">เอกสาร</div>
+      <div class="gn-list gn-rows">
+        <button id="newBlankRow" class="gn-row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8zM14 3v5h5"/></svg>กระดาษเปล่าใหม่</button>
+        <button class="gn-row" data-proxy="uploadPdf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8zM14 3v5h5M12 11v6m-3-3h6"/></svg>เปิด PDF / ภาพ</button>
+      </div>
+    </div>
+  </div>
+
+  <section id="pageOverview" class="page-overview" role="dialog" aria-modal="false" aria-labelledby="pageOverviewTitle" hidden>
+    <header class="page-overview-bar">
+      <button id="selectAllPages" class="gn-text-btn">เลือกทั้งหมด</button>
+      <strong id="pageOverviewTitle">ทุกหน้า</strong>
+      <button id="closePageOverview" class="gn-text-btn gn-strong">เสร็จ</button>
+    </header>
+    <div class="page-overview-tools">
+      <span id="pageSelectionCount" role="status">แตะหน้าเพื่อเลือก</span>
+      <span class="gn-spacer"></span>
+      <label id="pagePaperField" class="page-paper">พื้นกระดาษ<select id="pagePaper"><option value="ruled">เส้นบรรทัด</option><option value="grid">ตาราง</option><option value="dots">จุด</option><option value="blank">ว่าง</option></select></label>
+      <label id="pageIncludePaperField" class="page-paper"><input id="pageIncludePaper" type="checkbox" checked>ส่งออกพร้อมเส้น</label>
+      <button id="addPageButton" class="gn-chip">＋ เพิ่มหน้า</button>
+      <button id="exportSelectedPdf" class="gn-chip primary" disabled>ส่งออก PDF</button>
+      <button id="exportSelectedPng" class="gn-chip" disabled>บันทึกภาพ</button>
+      <button id="deleteSelectedPages" class="gn-chip danger" disabled>ลบ</button>
+    </div>
+    <div id="pageGrid" class="page-grid" role="list"></div>
+  </section>
+  <dialog id="deletePagesDialog" aria-labelledby="deletePagesTitle"><h2 id="deletePagesTitle">ลบหน้า?</h2><p id="deletePagesSummary"></p><div class="export-actions"><button id="cancelDeletePages" class="button secondary" autofocus>ยกเลิก</button><button id="confirmDeletePages" class="button secondary danger">ลบ</button></div></dialog>
+  <dialog id="newBlankDialog" aria-labelledby="newBlankTitle"><h2 id="newBlankTitle">เริ่มกระดาษเปล่าใหม่?</h2><p>ข้อความ ไฮไลต์ และหน้าที่เปิดอยู่จะถูกแทนที่ หากต้องการเก็บงาน ให้ยกเลิกแล้วส่งออกก่อน</p><div class="export-actions"><button id="cancelNewBlank" class="button secondary" autofocus>ยกเลิก</button><button id="confirmNewBlank" class="button secondary danger">เริ่มใหม่</button></div></dialog>
+  <dialog id="classroomDialog" aria-labelledby="classroomTitle">
+    <header class="cr-head"><h2 id="classroomTitle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="10.5" r="2.2"/><path d="M8 16.5c.8-1.8 2.2-2.6 4-2.6s3.2.8 4 2.6"/></svg>งานจาก Google Classroom</h2>
+      <button id="classroomRefresh" class="gn-chip" hidden>รีเฟรช</button><button id="classroomSettings" class="gn-chip" hidden>ตั้งค่า</button><button id="classroomClose" class="gn-chip">ปิด</button></header>
+    <div class="cr-body">
+      <section id="classroomSetup" class="cr-setup" hidden>
+        <p class="cr-status">เชื่อมครั้งเดียวต่อเครื่อง ใช้ Apps Script ในบัญชีโรงเรียนของคุณเอง (แบบเดียวกับตัวแจ้งเตือน LINE) ไฟล์ไม่ผ่านเซิร์ฟเวอร์อื่น</p>
+        <ol>
+          <li>สร้างโปรเจกต์ใหม่ที่ <a href="https://script.google.com" target="_blank" rel="noopener">script.google.com</a> แล้ววางโค้ดตาม <a href="https://github.com/physicslocal/fastnotes/tree/main/classroom-bridge" target="_blank" rel="noopener">คู่มือ classroom-bridge</a></li>
+          <li>รันฟังก์ชัน <code>setupKey</code> แล้วคัดลอกรหัสจาก Log</li>
+          <li>Deploy → Web app (Execute as: Me · Who has access: Anyone) แล้วคัดลอก URL ที่ลงท้าย <code>/exec</code></li>
+        </ol>
+        <label for="classroomUrl">Web app URL</label><input id="classroomUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
+        <label for="classroomKey">รหัสจาก setupKey</label><input id="classroomKey" type="password" autocomplete="off" spellcheck="false">
+        <p id="classroomSetupStatus" class="cr-status" role="status"></p>
+        <div class="cr-actions"><button id="classroomForget" class="button secondary danger" hidden>ลบการเชื่อมต่อ</button><button id="classroomSave" class="button primary">เชื่อมต่อ</button></div>
+      </section>
+      <section id="classroomList" hidden>
+        <p id="classroomStatus" class="cr-status" role="status"></p>
+        <div class="cr-filters" role="group" aria-label="แสดงงาน"><button data-filter="todo" aria-pressed="true">ยังไม่ส่ง</button><button data-filter="all" aria-pressed="false">ทั้งหมด</button></div>
+        <div id="classroomItems"></div>
+      </section>
+    </div>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <dialog id="answerSearchDialog" aria-labelledby="answerSearchTitle" aria-describedby="answerSearchSummary">
+    <h2 id="answerSearchTitle">ค้นหาเส้นคำตอบ</h2><p id="answerSearchSummary"></p>
+    <div class="answer-search-options"><button id="searchAllPages" class="button primary">ค้นทั้งไฟล์</button><button id="searchCurrentPage" class="button secondary" autofocus>เฉพาะหน้าที่กำลังดู</button></div>
+    <div class="export-actions"><button id="cancelAnswerSearch" class="button secondary">ยกเลิก</button></div>
+  </dialog>
+  <dialog id="clearPdfDialog" aria-labelledby="clearPdfTitle"><h2 id="clearPdfTitle">ล้าง PDF / ภาพ?</h2><p>ลายมือ ไฮไลต์ และกล่องคำตอบทั้งหมดจะถูกล้าง โดยคง PDF / ภาพต้นฉบับไว้ หากต้องการเก็บงาน ให้ยกเลิกแล้วส่งออกก่อน</p><div class="export-actions"><button id="cancelClearPdf" class="button secondary" autofocus>ยกเลิก</button><button id="confirmClearPdf" class="button secondary danger">ล้างทั้งหมด</button></div></dialog>
+  <dialog id="exportPagesDialog" aria-labelledby="exportPagesTitle">
+    <form id="exportPagesForm">
+      <h2 id="exportPagesTitle">เลือกหน้าส่งออก</h2><p id="exportPagesSummary"></p>
+      <label class="export-page-field" for="exportScope">หน้าที่ต้องการส่งออก<select id="exportScope"><option value="all">ทุกหน้า</option><option id="exportCurrentOption" value="current">หน้าที่กำลังดู</option><option value="custom">ระบุเลขหน้า</option></select></label>
+      <div id="customExportPages" hidden><label class="export-page-field" for="exportPageNumbers">เลขหน้า<input id="exportPageNumbers" type="text" autocomplete="off" maxlength="1000" aria-describedby="exportPagesHint exportPagesError"></label><p id="exportPagesHint" class="export-tip">เช่น 1, 3-5 คือหน้า 1, 3, 4 และ 5<br>ส่งออกเรียงตามหน้าในเอกสาร</p></div>
+      <p id="exportPagesError" class="export-page-error" role="alert" hidden></p>
+      <div class="export-actions"><button id="cancelExportPages" type="button" class="button secondary">ยกเลิก</button><button type="submit" class="button primary">ส่งออกหน้าที่เลือก</button></div>
+    </form>
+  </dialog>
+  <dialog id="exportDialog" aria-labelledby="exportTitle"><h2 id="exportTitle">ไฟล์ลายมือพร้อมแล้ว</h2><p id="exportDescription"></p><p id="exportFilename" class="export-filename"></p><div class="export-actions"><button id="closeExport" class="button secondary">ปิด</button><a id="exportLink" class="button secondary" download>ดาวน์โหลดไฟล์</a><button id="shareExport" class="button primary" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M5 12v9h14v-9"/></svg>แชร์ไฟล์</button></div><p id="exportShareTip" class="export-tip"></p><p id="exportShareStatus" class="export-tip" role="status" aria-live="polite"></p></dialog>
+  <dialog id="errorDialog"><h2>ยังเปิดลายมือไม่ได้</h2><p>ลองโหลดหน้าใหม่อีกครั้ง หากยังไม่ได้ ให้เปิดผ่านลิงก์แอปหรือเซิร์ฟเวอร์ในเครื่อง</p><button class="button primary" onclick="location.reload()">โหลดใหม่</button></dialog>
+</body>
+</html>

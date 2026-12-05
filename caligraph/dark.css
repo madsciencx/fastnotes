@@ -1,0 +1,67 @@
+/* Dark theme for the app chrome. The worksheet paper itself stays white. */
+:root{
+  color-scheme:dark;
+  --c-bar:#1c1f26;--c-canvas:#121418;--c-line:#2b303a;--c-line-2:#3a404c;
+  --c-text:#e8eaef;--c-text-2:#b4bac6;--c-text-3:#7f8796;
+  --c-accent:#6d9cff;--c-accent-soft:#24324f;--c-hover:#272b34;--c-press:#313642;--c-danger:#ff6b5e;
+  --c-card:#20242c;--c-shadow:0 1px 2px #0006,0 8px 24px #0008;
+  --accent:#6d9cff;
+}
+html,body,.workspace,.preview-area,.paper-scroll{background:var(--c-canvas)!important;color:var(--c-text)}
+
+/* Bars, panels, popovers, dialogs */
+.topbar,.gn-tools,.sidebar,.sidebar-heading,.preview-footer,.gn-pill,.quick-format,
+.gn-popover,.page-overview,.page-overview *:not(canvas):not(img),dialog,.classroom-dialog,
+.control-section,.question-answer,.openrouter-box,.identity-controls,details,.notice,.toast,#toast{
+  background-color:var(--c-bar)!important;color:var(--c-text);border-color:var(--c-line)!important
+}
+.question-answer,.openrouter-box,.control-section .question-answer{background-color:var(--c-card)!important}
+.question-answer.selected-answer{box-shadow:0 0 0 2px var(--c-accent) inset}
+dialog::backdrop{background:#000a}
+.sidebar-backdrop{background:#0008}
+
+/* Text */
+h1,h2,h3,strong,label,summary,.section-heading,.gn-title strong{color:var(--c-text)!important}
+.document-note,.panel-empty,.gn-title span,.question-original-label,.question-cell-label,.text-foot,[role=status]{color:var(--c-text-2)!important}
+a{color:var(--c-accent)}
+
+/* Fields */
+input,textarea,select,.sidebar textarea,.sidebar select,.sidebar input,.sidebar .question-text,.ai-settings textarea,.ai-settings select,.ai-settings input,.gn-popover select{
+  background:#14171c!important;color:var(--c-text)!important;border-color:var(--c-line-2)!important
+}
+input::placeholder,textarea::placeholder{color:var(--c-text-3)!important}
+input[type=checkbox],input[type=radio],input[type=range],input[type=color]{background:transparent!important}
+.sidebar .slider-control input[type=range],.gn-popover .slider-control input[type=range]{background:linear-gradient(to right,var(--c-accent) 0%,var(--c-accent) var(--fill,50%),#4a5160 var(--fill,50%),#4a5160 100%)!important}
+
+/* Buttons */
+.button,.button.secondary,.gn-row,.text-button,.gn-text-btn,dialog button:not(.primary):not(.swatch):not(.highlight-color){
+  background:var(--c-hover)!important;color:var(--c-text)!important;border-color:var(--c-line-2)!important
+}
+.button.primary,button.primary{background:var(--c-accent)!important;color:#0b1020!important;border-color:var(--c-accent)!important}
+.button:disabled,button:disabled{opacity:.5}
+.button.danger,.danger{color:var(--c-danger)!important}
+.gn-row:hover,.button.secondary:hover{background:var(--c-press)!important}
+.gn-icon,.gn-tool{color:var(--c-text-2)}
+.gn-tool[aria-pressed=true],.gn-icon[aria-expanded=true]{background:var(--c-accent-soft)!important;color:var(--c-accent)!important}
+.gn-weight i{background:var(--c-text)!important}
+#copyAiPrompt.copied,.ai-settings #copyAiPrompt.copied,.sidebar #copyAiPrompt.copied{background:#123222!important;border-color:#22c55e!important;color:#4ade80!important}
+
+/* Keep the paper and thumbnails white */
+.page,.paper,.page-sheet,.page-thumb canvas,.page-thumb img,canvas{background-color:#fff}
+.page-thumb{background:transparent!important}
+.gn-weight{background:transparent!important}
+.gn-weight[aria-pressed=true],.gn-weight.active{background:var(--c-press)!important;box-shadow:none!important}
+.preview-footer button:not(.primary):not(:disabled),.quick-format button:not(.primary){background:var(--c-hover)!important;color:var(--c-text)!important;border-color:var(--c-line-2)!important}
+.preview-footer button:disabled{background:transparent!important;color:var(--c-text-3)!important}
+.preview-footer #quickDelete,.quick-format .danger{color:var(--c-danger)!important}
+/* Google Classroom dialog */
+#classroomDialog .cr-item{background:var(--c-card)!important;border-color:var(--c-line-2)!important}
+#classroomDialog .cr-item-title{color:var(--c-text)!important}
+#classroomDialog .cr-course,#classroomDialog .cr-nofile,#classroomDialog .cr-group{color:var(--c-text-3)!important}
+#classroomDialog .cr-due{color:var(--c-text-2)!important}#classroomDialog .cr-due.late{color:var(--c-danger)!important}
+#classroomDialog .cr-file{background:#2c313c!important;border-color:var(--c-line-2)!important;color:var(--c-text)!important}
+#classroomDialog .cr-file:hover:not(:disabled){background:var(--c-accent-soft)!important;color:var(--c-accent)!important}
+#classroomDialog .cr-filters button{background:var(--c-hover)!important;border-color:var(--c-line-2)!important;color:var(--c-text-2)!important}
+#classroomDialog .cr-filters button[aria-pressed=true]{background:var(--c-accent-soft)!important;color:var(--c-accent)!important;border-color:var(--c-accent)!important}
+.cr-head h2 svg{stroke:#4ade80}
+.identity-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
