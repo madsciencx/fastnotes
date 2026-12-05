@@ -31,6 +31,7 @@ input,textarea,select,.sidebar textarea,.sidebar select,.sidebar input,.sidebar 
 }
 input::placeholder,textarea::placeholder{color:var(--c-text-3)!important}
 input[type=checkbox],input[type=radio],input[type=range],input[type=color]{background:transparent!important}
+.sidebar .slider-control input[type=range],.gn-popover .slider-control input[type=range]{background:linear-gradient(to right,var(--c-accent) 0%,var(--c-accent) var(--fill,50%),#4a5160 var(--fill,50%),#4a5160 100%)!important}
 
 /* Buttons */
 .button,.button.secondary,.gn-row,.text-button,.gn-text-btn,dialog button:not(.primary):not(.swatch):not(.highlight-color){

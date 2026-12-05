@@ -132,7 +132,7 @@
           <label>ขนาด <input id="quickSize" type="number" min="4" max="64" step="0.5" aria-label="ขนาดตัวอักษรที่เลือก"></label>
           <label>หนา <input id="quickWeight" type="number" min="0.5" max="3.5" step="0.05" aria-label="ความหนาเส้นที่เลือก"></label>
           <label>บรรทัด <input id="quickLineHeight" type="number" min="0.8" max="10" step="0.05" aria-label="ระยะบรรทัดที่เลือก"></label>
-          <button id="applyPreference" class="gn-chip primary" disabled>ใช้ค่าลายมือ</button><div id="quickBoxActions"><div class="box-actions"><button id="fitBox" class="gn-chip">พอดีข้อความ</button><button id="duplicateBox" class="gn-chip">ทำสำเนา</button><button id="deleteBox" class="gn-chip danger">ลบกล่อง</button></div></div>
+          <button id="savePreference" class="gn-chip">บันทึกค่าลายมือ</button><button id="applyPreference" class="gn-chip primary" disabled>ใช้ค่าลายมือ</button><div id="quickBoxActions"><div class="box-actions"><button id="fitBox" class="gn-chip">พอดีข้อความ</button><button id="duplicateBox" class="gn-chip">ทำสำเนา</button><button id="deleteBox" class="gn-chip danger">ลบกล่อง</button></div></div>
         </div>
         <span class="gn-spacer"></span>
         <div id="answerNavigation" hidden><button id="previousAnswer" class="gn-pill-btn" aria-label="ข้อก่อน">‹ ข้อ</button><button id="nextAnswer" class="gn-pill-btn" aria-label="ข้อถัดไป">ข้อ ›</button><span class="gn-pill-sep"></span></div>
@@ -184,7 +184,7 @@
         <div class="slider-control"><label for="markGap">ระยะซ้อนเครื่องหมาย <output id="markGapOut"></output></label><input id="markGap" type="range" min="0.3" max="3" step="0.1" value="0.9"></div>
         <label class="checkbox"><input type="checkbox" id="avoidTails" checked> หลบหางพยัญชนะเมื่อมีสระล่าง</label>
       </details>
-      <div class="preference-controls gn-list"><button id="savePreference" class="button secondary">บันทึกค่าลายมือ</button><p id="preferenceStatus" class="document-note" role="status"></p></div>
+      <div class="preference-controls gn-list"><p id="preferenceStatus" class="document-note" role="status"></p></div>
     </div>
   </div>
 
