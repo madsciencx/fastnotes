@@ -41,11 +41,14 @@
     const time=d.getHours()||d.getMinutes()?` ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`:'';
     return `ส่ง ${DAY[d.getDay()]} ${d.getDate()} ${MONTH[d.getMonth()]}${time}`;
   }
+  // Overdue work counts only from the start of last week (weeks start on Sunday, like Classroom's to-do list).
+  function lastWeekStart(now=new Date()){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate());d.setDate(d.getDate()-d.getDay()-7);return d.getTime();}
+  const pendingNow=(item,now=Date.now())=>!item.done&&(!item.due||Date.parse(item.due)>=lastWeekStart(new Date(now)));
   function render(){
-    const now=Date.now(),list=items.filter(i=>filter==='all'||!i.done);
+    const now=Date.now(),list=items.filter(i=>filter==='all'||pendingNow(i,now));
     for(const b of document.querySelectorAll('.cr-filters button'))b.setAttribute('aria-pressed',String(b.dataset.filter===filter));
     const groups=filter==='all'?[['ทั้งหมด',list]]:[
-      ['เลยกำหนด ยังไม่ส่ง',list.filter(i=>i.due&&Date.parse(i.due)<now)],
+      ['เลยกำหนด (สัปดาห์นี้–สัปดาห์ก่อน)',list.filter(i=>i.due&&Date.parse(i.due)<now)],
       ['ต้องส่ง',list.filter(i=>i.due&&Date.parse(i.due)>=now)],
       ['ไม่มีกำหนดส่ง',list.filter(i=>!i.due)],
     ];
@@ -82,7 +85,7 @@
     if(loading)return;loading=true;$('classroomRefresh').disabled=true;status('กำลังดึงงานจาก Classroom…');
     try{
       const data=await call({action:'list'});items=Array.isArray(data.items)?data.items:[];
-      const pending=items.filter(i=>!i.done).length;
+      const pending=items.filter(i=>pendingNow(i)).length;
       status(`ยังไม่ส่ง ${pending} งาน${data.errors?.length?` · ดึงไม่ได้ ${data.errors.length} ห้อง`:''} · แตะชื่อไฟล์เพื่อเปิดเขียน`);render();
     }catch(error){status(error.message,true);}
     finally{loading=false;$('classroomRefresh').disabled=false;}
