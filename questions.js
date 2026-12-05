@@ -318,7 +318,16 @@
       if(a.owner)return false;
       return (ctx?.printed||[]).some(p=>p.baseline>a.y+4&&p.baseline<=b.y+2&&p.x<=b.x+b.w+20&&p.x+p.w>=b.x-140);
     };
-    const grouped=root.HandwritingAnswerLines.group(usable,image,{scale,boundary,ragged:true});
+    const grouped=root.HandwritingAnswerLines.group(usable,image,{scale,boundary,ragged:true,items:true});
+    // Answer rules that each carry their own printed label (a badge, "2.",
+    // "ก.") are sub-items. Two or more aligned labels in one question form a
+    // list; each item keeps its own box instead of merging into one answer.
+    const itemRuns=new Map();
+    for(const b of [...grouped].filter(b=>b.item).sort((a,b)=>a.y-b.y)){
+      const run=[...itemRuns.values()].find(r=>{const last=r.at(-1);return last.owner===b.owner&&last.section===b.section&&Math.abs(last.item.x-b.item.x)<=10&&b.y-last.y<=Math.max(60,last.span+40);});
+      if(run)run.push(b);else itemRuns.set(itemRuns.size,[b]);
+    }
+    const itemOf=new Map();for(const [id,run] of itemRuns)if(run.length>=2)run.forEach((b,k)=>itemOf.set(b,{run:id,index:k+1}));
     // A top-to-bottom row sweep also preserves adjacent columns. Minor raster
     // baseline differences must not reorder left and right blanks on one row.
     const order=[];
@@ -331,20 +340,53 @@
     const result=blocks.map((b,i)=>{
       const q=owners.get(b.owner),col=columns.find(c=>c.questions.includes(q)),label=q?.label||(!keepNumbers&&numeric(q)?q.number:'');
       const anchor=q?{x:q.x,y:q.y}:{x:b.x,y:Math.max(0,b.y-20)};
-      const clean=(({owner,section,...rest})=>rest)(b);
+      const clean=(({owner,section,item,...rest})=>rest)(b),sub=itemOf.get(b);
+      if(sub){
+        const parent=numeric(q)&&!q.number.includes('.')?q.number:'',sourceNumber=parent?`${parent}.${sub.index}`:'';
+        return {...clean,lines:b.lines.map(({owner,section,item,...l})=>l),number:keepNumbers&&parent?parent:String(start+i),label:sourceNumber,sourceNumber,parentKey:'',ownerKey:`item:${sub.run}:${sub.index}`,generated:!(keepNumbers&&parent),group:'',anchor:{x:b.item.x,y:b.item.y},field:{x:b.x,y:b.y},item:{run:sub.run,index:sub.index},layout:'item',questionKey:`item:${Math.round(b.x)}:${Math.round(b.y)}:${Math.round(b.w)}`};
+      }
       const main=q?.number.includes('.')&&anchors.findLast(p=>p.number===q.number.split('.')[0]&&(p.section||'')===(q.section||'')&&p.y<=q.y+2),parentCol=main&&columns.find(c=>c.questions.includes(main));
-      return {...clean,...(Number.isFinite(q?.panelOrder)?{panelOrder:q.panelOrder}:{}),lines:b.lines.map(({owner,section,...l})=>l),number:keepNumbers?q.number:String(start+i),label,sourceNumber:numeric(q)?q.number:'',parentKey:numeric(q)?`${columns.indexOf(parentCol||col)}:${q.number.split('.')[0]}`:'',ownerKey:q?idOf(q):'',generated:!keepNumbers,group:repeated?String(columns.indexOf(parentCol||col)+1):'',anchor,field:{x:b.x,y:b.y},questionKey:`line:${Math.round(b.x)}:${Math.round(b.y)}:${Math.round(b.w)}:${b.lines.length}`};
+      return {...clean,...(Number.isFinite(q?.panelOrder)?{panelOrder:q.panelOrder}:{}),lines:b.lines.map(({owner,section,item,...l})=>l),number:keepNumbers?q.number:String(start+i),label,sourceNumber:numeric(q)?q.number:'',parentKey:numeric(q)?`${columns.indexOf(parentCol||col)}:${q.number.split('.')[0]}`:'',ownerKey:q?idOf(q):'',generated:!keepNumbers,group:repeated?String(columns.indexOf(parentCol||col)+1):'',anchor,field:{x:b.x,y:b.y},questionKey:`line:${Math.round(b.x)}:${Math.round(b.y)}:${Math.round(b.w)}:${b.lines.length}`};
     });
-    const merged=mergeMainRegions(result);
+    // A large printed heading (section title, big badge) between two parts
+    // starts a new question even when OCR missed its number.
+    const separated=(y0,y1,x0,x1)=>{
+      const {width:w,height:h,data}=image,step=Math.max(1,Math.round(scale));let run=0,best=0;
+      for(let y=Math.max(0,Math.floor(y0*scale));y<Math.min(h,Math.ceil(y1*scale));y++){
+        let n=0;for(let x=Math.max(0,Math.floor(x0*scale));x<Math.min(w,Math.ceil(x1*scale));x+=step){const q=(y*w+x)*4;if(data[q+3]>32&&.2126*data[q]+.7152*data[q+1]+.0722*data[q+2]<150)n++;}
+        run=n>2?run+1:0;best=Math.max(best,run);
+      }
+      return best/scale>=26;};
+    const merged=mergeMainRegions(result,{separated});
     const fields=merged.map((r,i)=>({id:String(i),page:0,questionNumber:r.number,questionLabel:r.label,questionGroup:r.group,answerLine:r}));renumberFields(fields,{start});fields.forEach((f,i)=>{merged[i].number=f.questionNumber;merged[i].label=f.questionLabel;});return merged;
   }
-  function mergeMainRegions(regions){
+  function mergeMainRegions(regions,{separated=null}={}){
     const groups=new Map();
     for(const [i,r]of regions.entries()){
       const key=r.parentKey?`${r.group||''}:${r.parentKey}`:r.ownerKey||`area:${i}`;
       if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);
     }
-    return [...groups.values()].map(parts=>{
+    // One main answer is a contiguous run of parts. A part separated by
+    // another question's blank, or by a wide empty gap, belongs elsewhere
+    // (e.g. a misread label pulling page borders into one giant box).
+    const bottomOf=p=>p.y+(p.kind==='table'?p.h:p.span||0);
+    const split=[];
+    for(const parts of groups.values()){
+      const start=split.length;
+      const sorted=[...parts].sort((a,b)=>a.y-b.y||a.x-b.x),foreign=regions.filter(r=>!parts.includes(r));let run=[];
+      for(const p of sorted){
+        if(run.length){
+          const top=Math.max(...run.map(bottomOf)),left=Math.min(p.x,...run.map(r=>r.x)),right=Math.max(p.x+p.w,...run.map(r=>r.x+r.w));
+          const between=foreign.some(f=>f.y>top-2&&f.y<p.y-2&&f.x<right&&f.x+f.w>left);
+          if(between||p.y-top>90||p.y-top>20&&separated?.(top+3,p.y-3,left,right)){split.push(run);run=[];}
+        }
+        run.push(p);
+      }
+      if(run.length)split.push(run);
+      // Later passes regroup by parentKey; keep split runs apart.
+      split.slice(start).forEach((r,k)=>{if(k&&r[0].parentKey)r.forEach((p,i)=>{r[i]={...p,parentKey:`${p.parentKey}#${k}`};});});
+    }
+    return split.map(parts=>{
       parts.sort((a,b)=>a.y-b.y||a.x-b.x);const first=parts[0],sourceNumber=(first.sourceNumber||'').split('.')[0];
       const lines=parts.flatMap(p=>p.lines||[]).sort((a,b)=>a.y-b.y||a.x-b.x),cells=parts.flatMap(p=>p.cells|| (p.kind==='table'?[{table:p.table,row:p.row,column:p.column,x:p.x,y:p.y,w:p.w,h:p.h}]:[]));
       // Preserve a continuous region's common empty width. Only separate parts

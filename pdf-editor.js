@@ -261,7 +261,7 @@
           const context=canvas.getContext('2d',{willReadFrequently:true});job.task=info.pdfPage.render({canvasContext:context,viewport});await job.task.promise;job.task=null;
           if(job.cancelled)break;
           const image=context.getImageData(0,0,canvas.width,canvas.height);
-          let lines=root.HandwritingAnswerLines.detect(image,{scale:ratio,metadata:true}),nativeContext=null,markers=info.questionMarkers;
+          let lines=root.HandwritingAnswerLines.detect(image,{scale:ratio,metadata:true,pageEdge:true}),nativeContext=null,markers=info.questionMarkers;
           const text=info.nativeText||(info.nativeText=await info.pdfPage.getTextContent());
           const native=root.HandwritingQuestions.context(text.items,info.transform,lines,image,ratio);
           if(native.markers.length>=2||text.items.map(i=>i.str||'').join('').replace(/[^A-Za-zก-๙]/g,'').length>16||native.lines.some(l=>l.nativeBlank)){nativeContext=native;const lib=await pdfjs();native.illustrations=info.illustrations||(info.illustrations=root.HandwritingQuestions.imageAreas(await info.pdfPage.getOperatorList(),lib.OPS,info.transform,info.width,info.height));lines=native.lines;markers=native.markers;}
