@@ -93,8 +93,8 @@
     if(editingElements())return ['elementUndo','elementRedo'];
     return null;
   }
-  $('gnUndo').addEventListener('click',()=>{const h=history();if(h)$(h[0]).click();sync();});
-  $('gnRedo').addEventListener('click',()=>{const h=history();if(h)$(h[1]).click();sync();});
+  $('gnUndo').addEventListener('click',()=>{const h=history();if(h)$(h[0]).click();else root.PDFEditor?.undoBoxes();sync();});
+  $('gnRedo').addEventListener('click',()=>{const h=history();if(h)$(h[1]).click();else root.PDFEditor?.redoBoxes();sync();});
 
   /* ---------- reflect state ---------- */
   function sync(){
@@ -104,7 +104,7 @@
     $('highlighterToggle').classList.toggle('gn-active',hl&&!erase);
     $('penOptions').hidden=hl||el;
     const h=history();
-    $('gnUndo').disabled=!h||$(h[0]).disabled;$('gnRedo').disabled=!h||$(h[1]).disabled;
+    $('gnUndo').disabled=h?$(h[0]).disabled:!root.PDFEditor?.canUndoBoxes;$('gnRedo').disabled=h?$(h[1]).disabled:!root.PDFEditor?.canRedoBoxes;
     const w=Number($('weight').value);
     weights.forEach(b=>b.classList.toggle('active',Math.abs(Number(b.dataset.weight)-w)<0.03));
     body.classList.toggle('gn-sidebar-open',$('sidebarToggle').getAttribute('aria-expanded')==='true');

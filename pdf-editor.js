@@ -91,7 +91,7 @@
       $('pdfPageSelect').replaceChildren(...pages.map(p=>{const option=document.createElement('option');option.value=p.index;option.textContent=`${p.index+1} / ${pages.length}`;return option;}));
       $('pdfFilename').textContent=filename;$('pdfFilename').title=filename;
       $('pdfStatus').textContent=`${filename} · ${pages.length} หน้า · เปิดในอุปกรณ์ของคุณ${converted.note?' · '+converted.note:''}`;
-      $('answerStatus').textContent='';root.HandwritingHighlighter?.reset('pdf');active=true;mount();emit(true,true);options.toast('เปิดไฟล์แล้ว กด “ค้นหาเส้นคำตอบ” หรือเพิ่มกล่องเองได้');
+      $('answerStatus').textContent='';root.HandwritingHighlighter?.reset('pdf');active=true;clearBoxHistory();mount();emit(true,true);options.toast('เปิดไฟล์แล้ว กด “ค้นหาเส้นคำตอบ” หรือเพิ่มกล่องเองได้');
       $('identityStatus').textContent='';
     }catch(error){console.error(error);if(task)await task.destroy().catch(()=>{});const message=passwordRequired?'PDF นี้มีรหัสผ่าน กรุณาเปิดและบันทึกฉบับไม่มีรหัสผ่านก่อน':/^(ไฟล์|PDF เกิน|ภาพ|TIFF|เปิดภาพ|เปิดตัวอ่าน|สร้างภาพ|ไม่พบภาพ)/.test(error.message||'')?error.message:'เปิดไฟล์ไม่สำเร็จ กรุณาเลือก PDF หรือภาพที่สมบูรณ์';$('pdfStatus').textContent=message;options.toast(message);}
     finally{loading=false;$('uploadPdf').disabled=false;$('clearPdf').disabled=false;$('pdfInput').value='';}
@@ -107,7 +107,7 @@
     active=true;mount();
     $('answerStatus').textContent='';$('detectAnswers').textContent='⌕ ค้นหาเส้นคำตอบ';$('detectAnswers').removeAttribute('aria-busy');
     $('fillIdentity').textContent='กรอกชื่อ–สกุล ห้อง เลขที่';$('fillIdentity').removeAttribute('aria-busy');$('identityStatus').textContent='';
-    emit(true,true);options.toast('ล้างลายมือ ไฮไลต์ และกล่องคำตอบแล้ว');
+    clearBoxHistory();emit(true,true);options.toast('ล้างลายมือ ไฮไลต์ และกล่องคำตอบแล้ว');
   }
   async function fillIdentity(){
     if(!active||!pdf||loading||!glyphs())return;
@@ -162,8 +162,20 @@
     finally{if(job.ocr)await job.ocr.terminate().catch(()=>{});if(scan===job){scan=null;button.textContent='กรอกชื่อ–สกุล ห้อง เลขที่';button.removeAttribute('aria-busy');if(job.cancelled)status.textContent='หยุดกรอกข้อมูลแล้ว';}}
   }
   function activate(value){if(value&&!pages.length)return;if(active===value)return;if(scan){scan.cancelled=true;scan.task?.cancel();}active=value;if(value)mount();else stopPreview();emit(true,true);}
+  // Box history for Ctrl+Z / Ctrl+Shift+Z: whole-box changes (add, delete, paste, duplicate, AI import).
+  const boxUndo=[],boxRedo=[];
+  const boxState=()=>JSON.stringify({boxes,selectedId});
+  function rememberBoxes(){boxUndo.push(boxState());if(boxUndo.length>60)boxUndo.shift();boxRedo.length=0;root.GoodNotesUI?.sync?.();}
+  function restoreBoxes(from,to){
+    if(!active||!from.length)return false;to.push(boxState());const state=JSON.parse(from.pop());
+    boxes=state.boxes;selectedId=boxes.some(b=>b.id===state.selectedId)?state.selectedId:null;
+    for(const b of boxes)serial=Math.max(serial,Number(String(b.id).replace(/D/g,''))||0);
+    renderBoxes();emit(true);root.GoodNotesUI?.sync?.();return true;
+  }
+  const undoBoxes=()=>restoreBoxes(boxUndo,boxRedo),redoBoxes=()=>restoreBoxes(boxRedo,boxUndo);
+  function clearBoxHistory(){boxUndo.length=0;boxRedo.length=0;root.GoodNotesUI?.sync?.();}
   function addBox(pageIndex=currentPage,x=56,y=100,text='',width){
-    if(!active||!glyphs())return null;const page=pages[pageIndex];if(!page)return null;
+    if(!active||!glyphs())return null;const page=pages[pageIndex];if(!page)return null;rememberBoxes();
     const box=M.clampBox({id:'box'+(++serial),page:pageIndex,x,y,w:Math.max(80,Math.min(width??440,page.width-x-24)),h:140,text,offsets:{},config:newConfig()},page);
     if(page.blank&&paper==='ruled'){const lead=box.config.size*1.6,line=Math.max(0,Math.ceil((box.y+lead-RULE_TOP)/RULE_STEP)),baseline=RULE_TOP+line*RULE_STEP;box.firstBaseline=Math.min(lead,baseline);box.y=baseline-box.firstBaseline;box.lineSnap=RULE_STEP;}
     if(text.trim())fit(box);boxes.push(box);selectedId=box.id;selectPage(pageIndex);renderBoxes();emit(true);return box.id;
@@ -376,6 +388,7 @@
   }
   function importAnswers(changes){
     for(const change of changes){const box=boxes.find(b=>b.id===change.id);if(!box||typeof change.text!=='string'||change.text.length>10000)throw Error('คำตอบไม่ถูกต้อง');}
+    if(changes.length)rememberBoxes();
     for(const change of changes){const box=boxes.find(b=>b.id===change.id);if(root.HandwritingElements.reconcile(box,change.text))root.ElementEditor.changed(box);fit(box);}
     renderBoxes();emit(true);
   }
@@ -397,11 +410,11 @@
   }
   function syncSelected(text,cfg,guides){const box=selected();if(box){const changed=box.text!==text,styleChanged=JSON.stringify(box.config)!==JSON.stringify(cfg);if(root.HandwritingElements.reconcile(box,text))root.ElementEditor.changed(box);box.config={...cfg};if(changed||Number.isFinite(box.firstBaseline)&&styleChanged)fit(box);}renderBoxes(guides);return boxes.flatMap(b=>getLayout(b).unsupported);}
   function setGeometry(values){const box=selected();if(!box)return;Object.assign(box,M.clampBox({...box,...values},pages[box.page]));renderBoxes();emit();}
-  function removeSelected(){const box=selected();if(!box)return;if(box.answerLine?.key){dismissedAnswerKeys.add(box.answerLine.key);sequenceAfterDelete=true;}boxes=boxes.filter(b=>b.id!==box.id);root.HandwritingQuestions.renumberFields(boxes,{forceSequence:sequenceAfterDelete});selectedId=boxes.at(-1)?.id||null;renderBoxes();emit(true);}
+  function removeSelected(){const box=selected();if(!box)return;rememberBoxes();if(box.answerLine?.key){dismissedAnswerKeys.add(box.answerLine.key);sequenceAfterDelete=true;}boxes=boxes.filter(b=>b.id!==box.id);root.HandwritingQuestions.renumberFields(boxes,{forceSequence:sequenceAfterDelete});selectedId=boxes.at(-1)?.id||null;renderBoxes();emit(true);}
   // Ctrl+C / Ctrl+V for whole text boxes. Pasted copies land on the current page, stepping down-right each time.
   const BOX_TYPE='application/x-fastnote-box';let boxClip='',boxPastes=0;
   function pasteBox(data,page=currentPage){
-    const info=pages[page]||pages[data.page]||pages[0];if(!info)return null;const step=20*++boxPastes;
+    const info=pages[page]||pages[data.page]||pages[0];if(!info)return null;rememberBoxes();const step=20*++boxPastes;
     const copy=M.clampBox({...data,id:'box'+(++serial),page:info.index,questionNumber:'',questionLabel:'',questionGroup:undefined,identityField:undefined,answerLine:null,x:data.x+step,y:data.y+step,config:{...data.config},offsets:JSON.parse(JSON.stringify(data.offsets||{}))},info);
     boxes.push(copy);selectedId=copy.id;renderBoxes();emit(true);return copy;
   }
@@ -421,7 +434,23 @@
     if(data!==boxClip){boxClip=data;boxPastes=0;}
     try{document.activeElement?.blur?.();pasteBox(JSON.parse(data));}catch{}
   },true);
-  function duplicateSelected(){const box=selected();if(!box)return;const copy=M.clampBox({...box,id:'box'+(++serial),questionNumber:'',questionLabel:'',answerLine:null,x:box.x+20,y:box.y+20,config:{...box.config},offsets:JSON.parse(JSON.stringify(box.offsets||{}))},pages[box.page]);boxes.push(copy);selectedId=copy.id;renderBoxes();emit(true);}
+  // Delete / Backspace removes the selected box when nothing is being typed (or its text is already empty).
+  // Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y) undo and redo box changes; while typing inside a box the text field keeps its own undo.
+  document.addEventListener?.('keydown',event=>{
+    if(!active||root.ElementEditor?.enabled||document.getElementById('highlighterToggle')?.getAttribute('aria-pressed')==='true'||document.querySelector('dialog[open]'))return;
+    const el=document.activeElement,typing=el&&el.matches?.('input,textarea,select,[contenteditable=true]'),preview=typing&&el.classList.contains('preview-text-input');
+    const key=event.key.toLowerCase(),mod=event.ctrlKey||event.metaKey;
+    if(mod&&!event.altKey&&(key==='z'||key==='y')){
+      if(typing)return;const redo=key==='y'||event.shiftKey;
+      if(redo?redoBoxes():undoBoxes()){event.preventDefault();event.stopPropagation();}
+      return;
+    }
+    if((event.key==='Delete'||event.key==='Backspace')&&!mod&&selected()){
+      if(typing&&!(preview&&el.value===''))return;
+      event.preventDefault();event.stopPropagation();if(preview)el.blur();removeSelected();
+    }
+  },true);
+  function duplicateSelected(){const box=selected();if(!box)return;rememberBoxes();const copy=M.clampBox({...box,id:'box'+(++serial),questionNumber:'',questionLabel:'',answerLine:null,x:box.x+20,y:box.y+20,config:{...box.config},offsets:JSON.parse(JSON.stringify(box.offsets||{}))},pages[box.page]);boxes.push(copy);selectedId=copy.id;renderBoxes();emit(true);}
   function styleBox(node,box,page){node.style.left=box.x/page.width*100+'%';node.style.top=box.y/page.height*100+'%';node.style.width=box.w/page.width*100+'%';node.style.height=box.h/page.height*100+'%';}
   function fillBox(node,box,guides=false){const content=node.querySelector('.box-content'),result=getLayout(box,guides);if(node.lastLayout!==result){content.innerHTML=box.text?result.svg:'';node.lastLayout=result;}node.classList.toggle('empty-box',!box.text);node.classList.toggle('overflow-box',!!box.text&&result.overflow);}
   function bindDrag(handle,node,box,resize,touchOnly=false){
@@ -564,6 +593,6 @@
     $('deleteBox').addEventListener('click',removeSelected);$('duplicateBox').addEventListener('click',duplicateSelected);
 
   }
-  root.PDFEditor={init,loadFile,clearDocument,activate,newBlank,addPage,removePages,setPaper,renderThumbnail,get paper(){return paper;},get includePaper(){return includePaper;},addBox,choose,applyStyleToEmpty,setGeometry,removeSelected,duplicateSelected,syncSelected,getLayout,mount,exportFile,setAnswer,numberAnswer,importAnswers,originalFile,documentFile,goToPage:selectPage,get currentPage(){return currentPage;},get kind(){return documentKind;},get documentRevision(){return documentRevision;},get active(){return active;},get selected(){return selected();},get boxes(){return boxes;},get pages(){return pages;},get filename(){return filename;}};
+  root.PDFEditor={init,loadFile,clearDocument,activate,newBlank,addPage,removePages,setPaper,renderThumbnail,get paper(){return paper;},get includePaper(){return includePaper;},addBox,choose,applyStyleToEmpty,setGeometry,removeSelected,duplicateSelected,syncSelected,getLayout,mount,exportFile,setAnswer,numberAnswer,importAnswers,originalFile,documentFile,goToPage:selectPage,get currentPage(){return currentPage;},get kind(){return documentKind;},undoBoxes,redoBoxes,get canUndoBoxes(){return boxUndo.length>0;},get canRedoBoxes(){return boxRedo.length>0;},get documentRevision(){return documentRevision;},get active(){return active;},get selected(){return selected();},get boxes(){return boxes;},get pages(){return pages;},get filename(){return filename;}};
 })(window);
 
