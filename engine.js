@@ -244,16 +244,19 @@
     const wobble=token.math?1:1+(hash(cfg.seed,index+987)-.5)*.10*(cfg.variation/100);
     const compactLeadingVowel='ไใ'.includes(parts[0]?.char||'\0');
     const tuckedDescender='ฎฏ'.includes(parts[0]?.char||'\0');
+    // A lone า is written right up against its consonant; only ink clearance keeps them apart.
+    const hugsPrevious=parts.length===1&&parts[0].char==='า'&&!!parts[0].g;
     // ไ/ใ keep their original compact cap and upright stem. Their cap occupies
     // the empty upper space over the preceding body, rather than stretching it.
     const leadingInset=parts[0]?.char==='ฐ'?(parts[0].g.bodyLeft||0)*scale*wobble
       :tuckedDescender?(parts[0].g.bodyLeft||0)*.85*scale*wobble
-      :compactLeadingVowel?(parts[0].g.w*.75)*scale*wobble:0;
+      :compactLeadingVowel?(parts[0].g.w*.75)*scale*wobble
+      :hugsPrevious?cfg.spacing+parts[0].g.w*.5*scale*wobble:0;
     const trailingBase=parts.findLast(p=>p.role==='base');
     const trailingInset=trailingBase?.char==='ญ'?Math.max(0,cursor-trailingBase.x-(trailingBase.g.withoutDescender?.w||trailingBase.g.w)-1.7)*scale*wobble:0;
     const spacing=token.math?0:token.englishLetterGap?Math.max(-cfg.size*.2,(cfg.englishLetterSpacing??cfg.spacing)+messGap):cfg.spacing;
     const before=(token.mathBefore||0)*cfg.size;for(const p of parts)p.x+=before/(scale*wobble);
-    return {...token,parts,width:Math.max(0,cursor*scale*wobble*messScale+spacing+before),scale:scale*wobble*messScale,strokeScale:1/(sizeFactor*scriptFactor*messScale),messTilt,leadingInset,trailingInset,compactLeadingVowel,tuckedDescender,unsupported};
+    return {...token,parts,width:Math.max(0,cursor*scale*wobble*messScale+spacing+before),scale:scale*wobble*messScale,strokeScale:1/(sizeFactor*scriptFactor*messScale),messTilt,leadingInset,trailingInset,compactLeadingVowel,tuckedDescender,hugsPrevious,unsupported};
   }
   function mathGlyph(g,height){
     let cache=MATH_GLYPHS.get(g);if(!cache){cache=new Map();MATH_GLYPHS.set(g,cache);}
@@ -397,9 +400,9 @@
       if(!prev||prev.space||next.space||next.newline||!next.parts.length||next.parts.some(p=>!p.g)||!prev.parts.some(p=>p.role==='base'&&/[ก-ฮะาำๅ]/u.test(p.char)))return 0;
       let tuck=(next.leadingInset||0)+(prev.trailingInset||0);
       tuck=Math.min(tuck,Math.max(0,advances.get(prev)-(prev.scale||1)*.5));
-      if(!tuck||!prev.trailingInset&&!next.compactLeadingVowel&&!next.tuckedDescender)return tuck;
+      if(!tuck||!prev.trailingInset&&!next.compactLeadingVowel&&!next.tuckedDescender&&!next.hugsPrevious)return tuck;
       const cached=pairTucks.get(prev)?.get(next);if(cached!==undefined)return cached;
-      const clearance=cfg.weight*.35*((prev.scale||1)+(next.scale||1))+.5*Math.max(prev.scale||1,next.scale||1);
+      const clearance=(cfg.weight*.35*((prev.scale||1)+(next.scale||1))+.5*Math.max(prev.scale||1,next.scale||1))*(next.hugsPrevious?.45:1);
       const dy=cfg.size*.17*cfg.jitter/100+cfg.size*.16*(cfg.drift||0)/100+cfg.size*cfg.trend/100*.34*8.7*(advances.get(prev)+advances.get(next))/Math.max(width,1);
       let minimum=0;
       for(const [alo,ahi,aleft,aright]of profile(prev))for(const [blo,bhi,bleft,bright]of profile(next)){
