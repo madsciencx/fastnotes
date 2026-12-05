@@ -19,12 +19,12 @@
   // numeric outlines independently of the shared pen width.
   const DIGIT_SIZE=10/7.5;
   const SUP_RISE=1.15;
-  const DEFAULTS={size:9.5,weight:.55,width:650,lineHeight:2.1,spacing:2.5,englishLetterSpacing:1.25,englishWordSpacing:3.20,trend:70,jitter:28,variation:65,markX:0,markGap:.9,wordGap:0,drift:0,slant:0,lean:0,ascender:0,narrow:0,englishMess:0,englishExtra:0,avoidTails:true,seed:7,ink:'#0000FF',paper:'ruled',includePaper:true};
+  const DEFAULTS={size:9.5,weight:.55,width:650,lineHeight:2.1,spacing:4.5,englishLetterSpacing:1.25,englishWordSpacing:3.20,trend:70,jitter:28,variation:65,markX:0,markGap:.9,wordGap:0,drift:0,slant:0,lean:0,ascender:0,narrow:0,englishMess:0,englishExtra:0,avoidTails:true,seed:7,ink:'#0000FF',paper:'ruled',includePaper:true};
   // Settings the studio starts with: closer to real pen-on-tablet writing.
   // The engine DEFAULTS keep each new effect off, matching earlier output.
   // Calibrated on a real GoodNotes worksheet: ink ≈16% of body height, letters
   // ≈0.76 body heights wide, upright on average with words leaning both ways.
-  const STYLE={weight:2.6,wordGap:55,drift:100,slant:0,lean:50,ascender:45,narrow:60,englishMess:100,englishExtra:0};
+  const STYLE={weight:1.7,wordGap:55,drift:100,slant:0,lean:50,ascender:45,narrow:20,englishMess:100,englishExtra:0};
   const TALL_HEADS=new Set(Array.from('ไใโ')),TALL_TAILS=new Set(Array.from('ปฝฟ'));
   const STRETCHED=new WeakMap();
   // Lengthen ink above the body top (y < h-13), as people exaggerate the
