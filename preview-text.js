@@ -40,7 +40,12 @@
   function svg(tag,attrs){const node=document.createElementNS(NS,tag);for(const [k,v]of Object.entries(attrs))node.setAttribute(k,v);return node;}
   const activeOffset=()=>input.selectionDirection==='backward'?input.selectionStart:input.selectionEnd;
   function surface(){return target&&options.surface(target,activeOffset());}
-  function close(){drag=null;target=null;overlay?.remove();overlay=null;input?.classList.remove('preview-input-active');if(input&&document.activeElement===input)input.blur();}
+  // Safety net while typing: some keyboards (iPad) skip selection events. Four times a second compare
+  // what the caret shows with the field, and redraw only when they differ.
+  let watch=0,shown='';
+  const fieldState=()=>`${input.value.length}|${input.selectionStart}|${input.selectionEnd}|${input.selectionDirection}|${composing}|${target?.key}`;
+  function watchField(){if(!watch&&root.setInterval)watch=root.setInterval(()=>{if(!target||document.activeElement!==input){root.clearInterval(watch);watch=0;if(target||overlay)close();return;}if(fieldState()!==shown)refresh(true);},250);}
+  function close(){drag=null;target=null;if(watch){root.clearInterval?.(watch);watch=0;}overlay?.remove();overlay=null;input?.classList.remove('preview-input-active');if(input&&document.activeElement===input)input.blur();}
   let queued=0,revealNext=false;
   function schedule(reveal=true){revealNext ||= reveal;if(!queued){queued=1;queueMicrotask(()=>{queued=0;const r=revealNext;revealNext=false;refresh(r);});}}
   // Keep the caret on screen while typing, above the iPad keyboard.
@@ -61,7 +66,7 @@
     if(marked)for(const row of list){const left=Math.max(input.selectionStart,row.start),right=Math.min(b,row.end);if(left>=right)continue;const p=caret([row],left,row.i),q=caret([row],right,row.i);overlay.append(svg('line',{x1:s.x+p.x,x2:s.x+q.x,y1:s.y+row.bottom+1,y2:s.y+row.bottom+1,class:'preview-text-marked',stroke:s.ink||'#0000FF','stroke-width':1,'stroke-dasharray':'2 2'}));}
     if(a!==b)for(const row of list){const left=Math.max(a,row.start),right=Math.min(b,row.end);if(left>=right)continue;const p=caret([row],left,row.i),q=caret([row],right,row.i);overlay.append(svg('rect',{x:s.x+p.x,y:s.y+row.top,width:Math.max(3,q.x-p.x),height:Math.max(s.size,row.bottom-row.top),class:'preview-text-selection'}));}
     const line=svg('line',{x1:s.x+position.x,x2:s.x+position.x,y1:s.y+position.y-s.size*1.6,y2:s.y+position.y+s.size*.25,class:'preview-text-caret',stroke:s.ink||'#0000FF','stroke-width':1.8});
-    if(a!==b)line.setAttribute('opacity','0');overlay.append(line);s.page.append(overlay);if(revealCaret&&!drag)reveal(line);
+    if(a!==b)line.setAttribute('opacity','0');overlay.append(line);s.page.append(overlay);shown=fieldState();watchField();if(revealCaret&&!drag)reveal(line);
     const ratio=s.page.getBoundingClientRect().width/s.pageWidth,pageRect=s.page.getBoundingClientRect(),scroll=document.getElementById('paperScroll'),scrollRect=scroll.getBoundingClientRect();
     input.style.left=pageRect.left-scrollRect.left+scroll.scrollLeft+(s.x+position.x)*ratio+'px';input.style.top=pageRect.top-scrollRect.top+scroll.scrollTop+(s.y+position.y-s.size)*ratio+'px';input.style.height=Math.max(18,s.size*ratio)+'px';input.style.fontSize=Math.max(16,s.size*ratio)+'px';
   }

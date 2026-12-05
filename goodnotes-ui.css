@@ -340,3 +340,9 @@ dialog select,dialog input[type=text],dialog input[type=url],dialog input[type=p
 .element-editing .handwriting-box:not(.selected-box) .box-content{outline:1px dashed #2563eb55;outline-offset:2px}
 /* the hidden typing field: no native selection tint (the page draws its own) */
 .preview-text-input::selection{background:transparent;color:transparent}
+/* Text box frame is drawn inside the box (inset shadow), never as a border: a border shrinks the
+   drawing area, and the handwriting SVG (fit by aspect ratio) was then scaled and shifted sideways,
+   so the on-paper caret landed before the letters and the screen differed from the export. */
+.handwriting-box{border:0!important;box-shadow:inset 0 0 0 1px transparent}
+.handwriting-box:hover{box-shadow:inset 0 0 0 1px #9ba3dd}
+.handwriting-box.selected-box{box-shadow:inset 0 0 0 1.5px var(--accent,#2563eb),0 0 0 3px #3d47db12}
