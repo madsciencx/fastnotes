@@ -403,3 +403,6 @@ a.gn-row:not([href]),a.gn-row[hidden]{display:none!important}
 .saved-work-banner button{border:0;border-radius:999px;font:inherit;cursor:pointer}
 .saved-work-banner .restore{padding:6px 14px;background:#4f8cff;color:#fff;font-weight:600}
 .saved-work-banner .dismiss{width:30px;height:30px;background:transparent;color:#fff9}
+.box-resize.box-resize-sw{right:auto;left:-9px;cursor:nesw-resize}
+@media(max-width:760px){.box-resize.box-resize-sw{left:-12px}}
+@media(pointer:coarse){.box-resize.box-resize-sw{left:-15px}}
