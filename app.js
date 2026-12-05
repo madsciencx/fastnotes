@@ -122,7 +122,7 @@ function prepareExportShare(file,goodnotes=false){
   $('shareExport').innerHTML=goodnotes?SHARE_LABEL.replace('แชร์ไฟล์','เปิดใน GoodNotes'):SHARE_LABEL;
   $('shareExport').disabled=!available;$('exportLink').className='button '+(available?'secondary':'primary');$('exportShareStatus').textContent='';
   $('exportShareTip').textContent=goodnotes
-    ?(available?'กดปุ่มนี้ แล้วเลือก GoodNotes ในเมนูแชร์ (ถ้าไม่เห็น กด "เพิ่มเติม") จากนั้นเลือกนำเข้าเป็นเอกสารใหม่':'เบราว์เซอร์นี้แชร์ไฟล์ไม่ได้ ดาวน์โหลด PDF แล้วเปิดไฟล์ใน GoodNotes (Import)')
+    ?(available?'กดปุ่มนี้ แล้วเลือก GoodNotes ในเมนูแชร์ (ถ้าไม่เห็น กด "เพิ่มเติม") หรือดาวน์โหลด แล้วเปิดไฟล์จากแอปไฟล์':'ดาวน์โหลดไฟล์ .goodnotes แล้วเปิดจากแอปไฟล์ หรือ GoodNotes › นำเข้า')
     :(available?'เลือกแอปหรือบันทึกลงเครื่องจากเมนูแชร์ของอุปกรณ์':'เบราว์เซอร์นี้ยังแชร์ไฟล์โดยตรงไม่ได้ กดดาวน์โหลดไฟล์ แล้วแชร์จากไฟล์ที่บันทึกไว้');
 }
 let pendingExport=null;
@@ -154,10 +154,22 @@ $('exportPagesForm').addEventListener('submit',event=>{
   catch(error){$('exportPagesError').textContent=error.message;$('exportPagesError').hidden=false;$('exportPageNumbers').setAttribute('aria-invalid','true');$('exportPageNumbers').focus();return;}
   const type=pendingExport.type;$('exportPagesDialog').close();exportFile(type,indices);
 });
+// Wrap the exported PDF as a .goodnotes notebook, with a small cover thumbnail.
+async function goodnotesFile(pdf,make,selection){
+  const bytes=new Uint8Array(await pdf.blob.arrayBuffer());let thumbnail=null;
+  try{
+    const first=selection?.length?[Math.min(...selection)]:[0],png=await make('png',first),image=await createImageBitmap(png.blob);
+    const canvas=document.createElement('canvas'),scale=Math.min(1,600/image.width);canvas.width=Math.round(image.width*scale);canvas.height=Math.round(image.height*scale);
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+    const jpeg=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.85));thumbnail=new Uint8Array(await jpeg.arrayBuffer());
+  }catch(error){console.warn('thumbnail',error);}
+  const title=pdf.name.replace(/\.[^.]+$/,'');
+  return {blob:await window.HandwritingGoodNotes.build(bytes,{title,thumbnail}),name:title+'.goodnotes',count:pdf.count};
+}
 async function exportFile(type,selection){
   if(exporting||!data)return;exporting=true;const pdfMode=window.PDFEditor.active,doc=pdfMode?null:E.layout($('textInput').value,{...config},data,blankElements.offsets);const button=goodnotesExport?$('exportGoodNotes'):type==='pdf'?$('downloadPdf'):$('downloadPng');const original=button.innerHTML;
   $('downloadPng').disabled=true;$('downloadPdf').disabled=true;$('exportGoodNotes').disabled=true;
-  try{const progress=(i,total)=>{button.textContent=`เตรียม ${i}/${total}`;};const file=pdfMode?await window.PDFEditor.exportFile(type,progress,selection):await window.HandwritingExport.exportDocument(doc,type,progress,selection);const count=file.count;if(exportUrl)URL.revokeObjectURL(exportUrl);exportUrl=URL.createObjectURL(file.blob);$('exportLink').href=exportUrl;$('exportLink').download=file.name;$('exportFilename').textContent=file.name;$('exportDescription').textContent=type==='pdf'?`${count} หน้า ${pdfMode&&window.PDFEditor.kind!=='blank'?'รวมข้อความลายมือบนไฟล์ต้นฉบับแล้ว':'A4 พร้อมนำเข้าแอปจดโน้ต'}` : count>1?`ภาพ PNG ${count} หน้า รวมในไฟล์ ZIP`:'ภาพ PNG ความละเอียดสูง';prepareExportShare(file,goodnotesExport);$('exportDialog').showModal();}
+  try{const progress=(i,total)=>{button.textContent=`เตรียม ${i}/${total}`;};const make=(kind,pages)=>pdfMode?window.PDFEditor.exportFile(kind,progress,pages):window.HandwritingExport.exportDocument(doc,kind,progress,pages);let file=await make(type,selection);if(goodnotesExport)file=await goodnotesFile(file,make,selection);const count=file.count;if(exportUrl)URL.revokeObjectURL(exportUrl);exportUrl=URL.createObjectURL(file.blob);$('exportLink').href=exportUrl;$('exportLink').download=file.name;$('exportFilename').textContent=file.name;$('exportDescription').textContent=goodnotesExport?`${count} หน้า · ไฟล์ GoodNotes (.goodnotes)`:type==='pdf'?`${count} หน้า ${pdfMode&&window.PDFEditor.kind!=='blank'?'รวมข้อความลายมือบนไฟล์ต้นฉบับแล้ว':'A4 พร้อมนำเข้าแอปจดโน้ต'}` : count>1?`ภาพ PNG ${count} หน้า รวมในไฟล์ ZIP`:'ภาพ PNG ความละเอียดสูง';prepareExportShare(file,goodnotesExport);$('exportDialog').showModal();}
   catch(error){console.error(error);toast(error.message||'ส่งออกไม่สำเร็จ ลองใหม่อีกครั้ง');}
   finally{exporting=false;button.innerHTML=original;refreshExportButtons();}
 }
