@@ -398,6 +398,29 @@
   function syncSelected(text,cfg,guides){const box=selected();if(box){const changed=box.text!==text,styleChanged=JSON.stringify(box.config)!==JSON.stringify(cfg);if(root.HandwritingElements.reconcile(box,text))root.ElementEditor.changed(box);box.config={...cfg};if(changed||Number.isFinite(box.firstBaseline)&&styleChanged)fit(box);}renderBoxes(guides);return boxes.flatMap(b=>getLayout(b).unsupported);}
   function setGeometry(values){const box=selected();if(!box)return;Object.assign(box,M.clampBox({...box,...values},pages[box.page]));renderBoxes();emit();}
   function removeSelected(){const box=selected();if(!box)return;if(box.answerLine?.key){dismissedAnswerKeys.add(box.answerLine.key);sequenceAfterDelete=true;}boxes=boxes.filter(b=>b.id!==box.id);root.HandwritingQuestions.renumberFields(boxes,{forceSequence:sequenceAfterDelete});selectedId=boxes.at(-1)?.id||null;renderBoxes();emit(true);}
+  // Ctrl+C / Ctrl+V for whole text boxes. Pasted copies land on the current page, stepping down-right each time.
+  const BOX_TYPE='application/x-fastnote-box';let boxClip='',boxPastes=0;
+  function pasteBox(data,page=currentPage){
+    const info=pages[page]||pages[data.page]||pages[0];if(!info)return null;const step=20*++boxPastes;
+    const copy=M.clampBox({...data,id:'box'+(++serial),page:info.index,questionNumber:'',questionLabel:'',questionGroup:undefined,identityField:undefined,answerLine:null,x:data.x+step,y:data.y+step,config:{...data.config},offsets:JSON.parse(JSON.stringify(data.offsets||{}))},info);
+    boxes.push(copy);selectedId=copy.id;renderBoxes();emit(true);return copy;
+  }
+  function boxShortcutAllowed(){
+    if(!active||root.ElementEditor?.enabled)return false;const el=document.activeElement;
+    if(!el||!el.matches('input,textarea,select,[contenteditable=true]'))return true;
+    return el.classList.contains('preview-text-input')&&el.selectionStart===el.selectionEnd;
+  }
+  document.addEventListener?.('copy',event=>{
+    const box=selected();if(!box||!boxShortcutAllowed()||!event.clipboardData)return;
+    boxClip=JSON.stringify(box);boxPastes=0;event.clipboardData.setData('text/plain',box.text||'');event.clipboardData.setData(BOX_TYPE,boxClip);event.preventDefault();options.toast?.('คัดลอกกล่องแล้ว');
+  },true);
+  document.addEventListener?.('paste',event=>{
+    if(!active||root.ElementEditor?.enabled)return;const data=event.clipboardData?.getData(BOX_TYPE)||'';
+    const el=document.activeElement,field=el&&el.matches('input,textarea,select,[contenteditable=true]')&&!el.classList.contains('preview-text-input');
+    if(!data||field)return;event.preventDefault();event.stopPropagation();
+    if(data!==boxClip){boxClip=data;boxPastes=0;}
+    try{document.activeElement?.blur?.();pasteBox(JSON.parse(data));}catch{}
+  },true);
   function duplicateSelected(){const box=selected();if(!box)return;const copy=M.clampBox({...box,id:'box'+(++serial),questionNumber:'',questionLabel:'',answerLine:null,x:box.x+20,y:box.y+20,config:{...box.config},offsets:JSON.parse(JSON.stringify(box.offsets||{}))},pages[box.page]);boxes.push(copy);selectedId=copy.id;renderBoxes();emit(true);}
   function styleBox(node,box,page){node.style.left=box.x/page.width*100+'%';node.style.top=box.y/page.height*100+'%';node.style.width=box.w/page.width*100+'%';node.style.height=box.h/page.height*100+'%';}
   function fillBox(node,box,guides=false){const content=node.querySelector('.box-content'),result=getLayout(box,guides);if(node.lastLayout!==result){content.innerHTML=box.text?result.svg:'';node.lastLayout=result;}node.classList.toggle('empty-box',!box.text);node.classList.toggle('overflow-box',!!box.text&&result.overflow);}

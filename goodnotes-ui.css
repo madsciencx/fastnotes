@@ -390,3 +390,10 @@ dialog select,dialog input[type=text],dialog input[type=url],dialog input[type=p
 .ai-settings .section-heading h2{font-size:14px;margin:0}
 .ai-settings [role=status]:empty{display:none}
 .ai-settings #copyAiPrompt.copied{background:#dcfce7;border-color:#22c55e;color:#15803d}
+a.gn-row{text-decoration:none;color:inherit}
+a.gn-row:not([href]),a.gn-row[hidden]{display:none!important}
+.ai-settings .student-profile{display:grid;gap:8px;margin-top:6px;padding-top:12px;border-top:1px solid var(--c-line)}
+.ai-settings .identity-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ai-settings .identity-grid label{display:grid;gap:4px}
+.ai-settings>.section-heading{margin:0}
+#aiPopover .ai-answers{margin-top:6px;padding-top:12px;border-top:1px solid var(--c-line)}

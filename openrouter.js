@@ -10,7 +10,7 @@
   const store={get(k){try{return root.localStorage.getItem(k)||'';}catch{return '';}},set(k,v){try{v?root.localStorage.setItem(k,v):root.localStorage.removeItem(k);return true;}catch{return false;}}};
   let toastTimer=0;
   // The status line lives in the AI settings popover; when that is closed, show it as a toast instead.
-  const status=text=>{$('orStatus').textContent=text;const toast=$('toast'),pop=$('aiSettingsPopover');if(!toast||!pop||!pop.hidden||!text)return;toast.textContent=text;toast.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('visible'),4000);};
+  const status=text=>{$('orStatus').textContent=text;const toast=$('toast'),pop=$('aiSettingsPopover');if(!toast||!pop||!$('aiPopover')?.hidden||!text)return;toast.textContent=text;toast.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('visible'),4000);};
   const vision=m=>(m.architecture?.input_modalities||[]).includes('image');
 
   function fillModels(list){
@@ -64,7 +64,7 @@
   async function generate(){
     if(busy){busy.abort();return;}
     const key=$('orKey').value.trim(),model=$('orModel').value;
-    if(!key){status('ใส่ OpenRouter API Key ก่อน');$('orKey').focus();return;}
+    if(!key){status('ใส่ OpenRouter API Key ในตั้งค่าก่อน');root.GoodNotesUI?.openAISettings();setTimeout(()=>$('orKey').focus());return;}
     if(!root.PDFEditor.boxes.some(b=>b.questionNumber)){status('ยังไม่มีช่องคำตอบที่มีเลขข้อ ค้นหาเส้นคำตอบก่อน');return;}
     store.set(KEY,key);store.set(MODEL,model);
     const canSee=$('orModel').selectedOptions[0]?.dataset.vision==='1';

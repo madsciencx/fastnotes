@@ -34,18 +34,19 @@
 
   $('shareButton').addEventListener('click',()=>togglePopover($('sharePopover'),$('shareButton')));
   $('aiSettingsButton').addEventListener('click',()=>togglePopover($('aiSettingsPopover'),$('aiSettingsButton')));
+  $('aiPopButton').addEventListener('click',()=>togglePopover($('aiPopover'),$('aiPopButton')));
   root.GoodNotesUI={...root.GoodNotesUI,openAISettings(){if(openPopover!==$('aiSettingsPopover'))togglePopover($('aiSettingsPopover'),$('aiSettingsButton'));}};
   // Top-bar icons stand in for worksheet actions whose buttons stay in the (hidden) side setup.
-  for(const [icon,proxy,label] of [['detectTop','detectAnswers','ค้นหาเส้นคำตอบ'],['clearTop','clearPdf','ล้าง PDF / ภาพ'],['aiGenerateTop','orGenerate','สร้างคำตอบด้วย AI']]){
+  for(const [icon,proxy,label] of [['detectTop','detectAnswers','ค้นหาเส้นคำตอบ'],['clearTop','clearPdf','ล้าง PDF / ภาพ']]){
     const sync=()=>{
-      const p=$(proxy),busy=p.getAttribute('aria-busy')==='true'||proxy==='orGenerate'&&p.textContent==='ยกเลิก';
-      $(icon).hidden=proxy==='orGenerate'?!root.PDFEditor?.active||root.PDFEditor?.kind==='blank':p.hidden||!!p.parentElement.closest('[hidden]');
+      const p=$(proxy),busy=p.getAttribute('aria-busy')==='true';
+      $(icon).hidden=p.hidden||!!p.parentElement.closest('[hidden]');
       $(icon).disabled=p.disabled;$(icon).classList.toggle('busy',busy);
       const title=busy?p.textContent.trim():label;$(icon).title=title;$(icon).setAttribute('aria-label',title);
     };
-    $(icon).addEventListener('click',()=>{if(proxy==='orGenerate'&&!$('orKey').value.trim()){root.GoodNotesUI.openAISettings();$('orKey').focus();return;}$(proxy).click();});
+    $(icon).addEventListener('click',()=>$(proxy).click());
     new MutationObserver(sync).observe($(proxy),{attributes:true,childList:true,characterData:true,subtree:true});
-    new MutationObserver(sync).observe(proxy==='orGenerate'?$('aiAnswers'):$(proxy).parentElement,{attributes:true,attributeFilter:['hidden']});
+    new MutationObserver(sync).observe($(proxy).parentElement,{attributes:true,attributeFilter:['hidden']});
     sync();
   }
   $('sharePopover').addEventListener('click',e=>{
