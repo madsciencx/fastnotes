@@ -346,3 +346,19 @@ dialog select,dialog input[type=text],dialog input[type=url],dialog input[type=p
 .handwriting-box{border:0!important;box-shadow:inset 0 0 0 1px transparent}
 .handwriting-box:hover{box-shadow:inset 0 0 0 1px #9ba3dd}
 .handwriting-box.selected-box{box-shadow:inset 0 0 0 1.5px var(--accent,#2563eb),0 0 0 3px #3d47db12}
+/* ---------- page overview: compact side panel (GoodNotes-style), the page stays visible ---------- */
+.page-overview{inset:auto;top:var(--overview-top,112px);left:12px;bottom:var(--overview-bottom,12px);width:min(320px,calc(100vw - 24px));border:1px solid var(--c-line);border-radius:16px;box-shadow:var(--c-shadow);background:var(--c-bar);overflow:hidden;z-index:40}
+.page-overview-bar{height:48px;padding:0 10px;grid-template-columns:auto 1fr auto}
+.page-overview-bar strong{font-size:16px;text-align:center}
+.page-overview-bar .gn-text-btn{font-size:15px;min-height:40px}
+.page-overview-tools{gap:6px;padding:8px 10px;background:var(--c-card)}
+.page-overview-tools #pageSelectionCount{flex-basis:100%;font-size:13px;line-height:1.35}
+.page-overview-tools .gn-spacer{display:none}
+.page-overview-tools .gn-chip{min-height:34px;padding:0 10px;font-size:14px}
+.page-overview-tools .page-paper{font-size:13px}
+.page-grid{grid-template-columns:repeat(2,1fr);padding:14px 14px 20px;gap:16px 12px;background:var(--c-canvas)}
+.page-check{top:6px;right:6px;width:24px;height:24px}
+.page-view[aria-pressed=true] .page-check::after{left:6px;top:2px;width:6px;height:11px}
+.page-thumb{gap:6px}
+.page-thumb-number{font-size:13px;min-height:28px;padding:2px 10px}
+@media(max-width:760px){.page-overview{left:8px;right:8px;bottom:var(--overview-bottom,8px);width:auto}.page-grid{grid-template-columns:repeat(3,1fr)}}

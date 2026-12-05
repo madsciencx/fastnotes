@@ -37,9 +37,13 @@
     // Thumbnails draw one at a time so a long PDF stays responsive.
     (async()=>{for(const [index,item]of items.entries()){if(job!==renderJob||!open)return;try{await ed.renderThumbnail(index,item.querySelector('canvas'),220);}catch(error){console.error(error);}}})();
   }
+  // The panel sits just under the top bar and tool row, so the page stays visible beside it.
+  function place(){const bars=[...document.querySelectorAll('.topbar,[role=toolbar]')].filter(n=>n.offsetParent!==null);const top=Math.max(56,...bars.map(n=>n.getBoundingClientRect().bottom));const panel=$('pageOverview');panel.style.setProperty('--overview-top',Math.round(top+10)+'px');
+    const foot=[...document.querySelectorAll('footer')].filter(n=>n.offsetParent!==null).map(n=>n.getBoundingClientRect().top).filter(t=>t>top+200);panel.style.setProperty('--overview-bottom',Math.round(foot.length?root.innerHeight-Math.min(...foot)+10:12)+'px');}
+  root.addEventListener('resize',()=>{if(open)place();});
   function show(){
     if(!editor()?.active)return;root.GoodNotesUI?.closePopover();
-    open=true;$('pageOverview').hidden=false;$('pagesButton').setAttribute('aria-expanded','true');document.body.classList.add('pages-open');build();$('closePageOverview').focus();
+    place();open=true;$('pageOverview').hidden=false;$('pagesButton').setAttribute('aria-expanded','true');document.body.classList.add('pages-open');build();$('closePageOverview').focus();
   }
   function close(){
     if(!open)return;open=false;renderJob++;$('pageOverview').hidden=true;$('pagesButton').setAttribute('aria-expanded','false');document.body.classList.remove('pages-open');
