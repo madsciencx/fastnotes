@@ -94,7 +94,10 @@
   }
   function selectRange(anchor,offset){input.setSelectionRange(Math.min(anchor,offset),Math.max(anchor,offset),offset<anchor?'backward':'forward');}
   function move(event){
-    if(!drag||event.pointerId!==drag.pointer)return;const s=surface();if(!s)return;
+    if(!drag||event.pointerId!==drag.pointer)return;
+    // A mouse with no button held is hovering, not dragging: a missed pointerup must never let the caret follow the pointer.
+    if(event.pointerType==='mouse'&&!(event.buttons&1)){drag=null;return;}
+    const s=surface();if(!s)return;
     event.preventDefault();const rect=s.page.getBoundingClientRect(),ratio=s.pageWidth/rect.width,point=hit(rows(s.lines,s.text,s.size),(event.clientX-rect.left)*ratio-s.x,(event.clientY-rect.top)*ratio-s.y);
     preferred=point.row;if(point.offset<drag.anchor)selectRange(drag.anchorEnd,point.offset);else selectRange(drag.anchor,Math.max(point.offset,drag.anchorEnd));refresh();
   }
@@ -114,14 +117,17 @@
   function holdEnd(event){if(hold&&event.pointerId===hold.pointer){clearTimeout(hold.timer);hold=null;}if(drag?.touch&&event.pointerId===drag.pointer)suppressClick=true;}
   let suppressClick=false;
   function finish(event){if(!drag||event.pointerId!==drag.pointer)return;if(drag.touch)suppressClick=true;const pages=document.getElementById('pages');drag=null;if(pages.hasPointerCapture(event.pointerId))pages.releasePointerCapture(event.pointerId);}
+  // A drag ends wherever the button is released, even outside the page or the window.
+  function release(event){if(drag&&event.pointerId===drag.pointer)finish(event);}
   function init(opts){
+    root.addEventListener?.('pointerup',release,true);root.addEventListener?.('pointercancel',release,true);root.addEventListener?.('blur',()=>{drag=null;});
     options=opts;input=document.createElement('textarea');input.className='preview-text-input';input.maxLength=10000;input.spellcheck=false;input.wrap='off';input.autocomplete='off';input.setAttribute('autocapitalize','off');input.setAttribute('aria-label','แก้ข้อความบนหน้ากระดาษ');input.tabIndex=-1;document.getElementById('paperScroll').append(input);
     const pages=document.getElementById('pages');pages.addEventListener('pointerdown',holdStart,true);pages.addEventListener('pointermove',holdMove,true);pages.addEventListener('pointerup',holdEnd,true);pages.addEventListener('pointercancel',holdEnd,true);pages.addEventListener('pointerdown',start,true);
     // While a held finger selects text, the page must not scroll under it.
     pages.addEventListener('touchmove',event=>{if(drag?.touch&&event.cancelable)event.preventDefault();},{passive:false});pages.addEventListener('pointermove',move);pages.addEventListener('pointerup',finish);pages.addEventListener('pointercancel',finish);pages.addEventListener('pointercancel',()=>{touchTap=null;},true);
     pages.addEventListener('click',event=>{if(suppressClick){suppressClick=false;touchTap=null;event.preventDefault();event.stopPropagation();return;}if(touchTap&&!root.HandwritingHighlighter?.enabled&&!root.ElementEditor.enabled&&tap(event))return;if(target&&!event.target.closest('button,.element-overlay'))event.preventDefault();},true);
     // iPad sometimes never sends compositionend; any input that is not marked text ends composing.
-    input.addEventListener('input',event=>{if(!event.isComposing&&event.inputType!=='insertCompositionText')composing=false;preferred=null;if(target)options.setText(target,input.value);refresh(true);});
+    input.addEventListener('input',event=>{if(!event.isComposing&&event.inputType!=='insertCompositionText')composing=false;drag=null;preferred=null;if(target)options.setText(target,input.value);refresh(true);});
     const follow=()=>{if(document.activeElement===input&&target)schedule(!drag);};
     input.addEventListener('select',follow);input.addEventListener('keyup',follow);input.addEventListener('keydown',()=>setTimeout(follow),true);input.addEventListener('selectionchange',follow);document.addEventListener?.('selectionchange',follow);
     input.addEventListener('compositionstart',()=>composing=true);input.addEventListener('compositionend',()=>{composing=false;refresh(true);setTimeout(()=>refresh(true));});input.addEventListener('blur',()=>{composing=false;close();});
