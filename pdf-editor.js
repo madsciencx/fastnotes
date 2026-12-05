@@ -421,7 +421,7 @@
       }
       node=document.createElement('div');boxNodes.set(box.id,node);node.className='handwriting-box';node.dataset.boxId=box.id;node.classList.toggle('answer-box',!!box.answerLine);node.classList.toggle('selected-box',box.id===selectedId);node.tabIndex=0;node.setAttribute('role','button');node.setAttribute('aria-label',`กล่องข้อความ ${index+1} หน้า ${box.page+1}`);node.setAttribute('aria-pressed',box.id===selectedId?'true':'false');styleBox(node,box,info);
       const content=document.createElement('div');content.className='box-content';content.setAttribute('aria-hidden','true');
-      const placeholder=document.createElement('span');placeholder.className='box-placeholder';placeholder.textContent=box.answerLine?'พิมพ์คำตอบ':'แตะเลือก · แตะซ้ำเพื่อพิมพ์';
+      const placeholder=document.createElement('span');placeholder.className='box-placeholder';placeholder.textContent=box.answerLine?'พิมพ์คำตอบ':'แตะเพื่อพิมพ์';
       if(Number.isFinite(box.firstBaseline))placeholder.style.top=Math.max(0,box.firstBaseline-(box.answerLine?12:box.config.size))+'px';
       const handle=document.createElement('button');handle.className='box-drag';handle.type='button';handle.setAttribute('aria-label',`ลากย้ายกล่องข้อความ ${index+1}`);handle.textContent=box.questionNumber?`ข้อ ${box.questionNumber}${box.questionGroup?' · กลุ่ม '+box.questionGroup:''} · ลากย้าย`:'⠿ ลากย้าย';
       const resize=document.createElement('button');resize.className='box-resize';resize.type='button';resize.setAttribute('aria-label',`ปรับขนาดกล่องข้อความ ${index+1}`);resize.title='ลากเพื่อปรับขนาด';

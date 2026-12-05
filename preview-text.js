@@ -64,9 +64,9 @@
     if(root.HandwritingHighlighter?.enabled||event.button!==0||event.target.closest('button,.element-overlay')||root.ElementEditor.enabled)return;
     const next=options.resolve(event.target);if(!next)return;
     // Finger/Pencil: decide on the tap itself (click), so a swipe still scrolls
-    // the page and the iPad keyboard opens from a real tap. First tap selects
-    // the box, a later tap on the selected box starts typing.
-    if(next.key!=='blank'&&['touch','pen'].includes(event.pointerType)){touchTap={key:next.key,pointer:event.pointerId,time:Date.now(),x:event.clientX,y:event.clientY,selected:options.isSelected?.(next)};return;}
+    // the page and the iPad keyboard opens from a real tap. A finger tap starts
+    // typing at once; Pencil first selects the box, a later Pencil tap types.
+    if(next.key!=='blank'&&['touch','pen'].includes(event.pointerType)){touchTap={key:next.key,pointer:event.pointerId,time:Date.now(),x:event.clientX,y:event.clientY,selected:event.pointerType==='touch'||options.isSelected?.(next)};return;}
     touchTap=null;
     begin(event,next,true);
   }
