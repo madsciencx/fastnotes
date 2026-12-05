@@ -406,3 +406,4 @@ a.gn-row:not([href]),a.gn-row[hidden]{display:none!important}
 .box-resize.box-resize-sw{right:auto;left:-9px;cursor:nesw-resize}
 @media(max-width:760px){.box-resize.box-resize-sw{left:-12px}}
 @media(pointer:coarse){.box-resize.box-resize-sw{left:-15px}}
+#saveWork{transition:color .3s}#saveWork.just-saved{color:#2e9d5b}

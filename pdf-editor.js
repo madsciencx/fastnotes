@@ -14,7 +14,8 @@
   let scan=null,documentRevision=0,sequenceAfterDelete=false;const dismissedAnswerKeys=new Set();
   // Blank paper is a document of A4 pages with no source file: the same text
   // boxes, highlights, page tools and export work on it as on a PDF.
-  let paper='ruled',includePaper=true;
+  let paper='ruled',includePaper=true,docToken='';
+  const newToken=()=>root.crypto?.randomUUID?.()||String(Date.now())+Math.random();
   const A4W=595.28,A4H=841.89*794/A4W,RULE_TOP=105,RULE_STEP=9.5*2.1;
   function blankPage(index){const scale=794/A4W;return {index,blank:true,width:794,height:A4H,scale,transform:[scale,0,0,-scale,0,A4H],element:null,canvas:null,layer:null,task:null,rendered:false};}
   function paintPaper(ctx,width,height,ratio,style){
@@ -87,7 +88,7 @@
         const page=await candidate.getPage(index+1),base=page.getViewport({scale:1}),scale=794/base.width,viewport=page.getViewport({scale});
         return {index,source:index,pdfPage:page,width:794,height:viewport.height,scale,transform:[...viewport.transform],element:null,canvas:null,layer:null,task:null,rendered:false};
       }));
-      stopPreview();if(pdf)await pdf.loadingTask.destroy();pdf=candidate;candidate=null;original=bytes;sourceBytes=inputBytes;sourceType=converted.kind==='pdf'?'application/pdf':file.type||'application/octet-stream';documentKind=converted.kind;filename=file.name;documentRevision++;pages=nextPages;boxes=[];boxNodes.clear();selectedId=null;currentPage=0;sequenceAfterDelete=false;dismissedAnswerKeys.clear();
+      stopPreview();if(pdf)await pdf.loadingTask.destroy();pdf=candidate;candidate=null;original=bytes;sourceBytes=inputBytes;sourceType=converted.kind==='pdf'?'application/pdf':file.type||'application/octet-stream';documentKind=converted.kind;filename=file.name;documentRevision++;docToken=newToken();pages=nextPages;boxes=[];boxNodes.clear();selectedId=null;currentPage=0;sequenceAfterDelete=false;dismissedAnswerKeys.clear();
       $('pdfPageSelect').replaceChildren(...pages.map(p=>{const option=document.createElement('option');option.value=p.index;option.textContent=`${p.index+1} / ${pages.length}`;return option;}));
       $('pdfFilename').textContent=filename;$('pdfFilename').title=filename;
       $('pdfStatus').textContent=`${filename} · ${pages.length} หน้า · เปิดในอุปกรณ์ของคุณ${converted.note?' · '+converted.note:''}`;
@@ -561,7 +562,7 @@
     if(scan){scan.cancelled=true;scan.task?.cancel();scan=null;}
     stopPreview();if(pdf)await pdf.loadingTask.destroy().catch(()=>{});
     for(const node of boxNodes.values())node.remove();
-    pdf=null;original=null;sourceBytes=null;sourceType='';documentKind='blank';filename='กระดาษเปล่า';documentRevision++;
+    pdf=null;original=null;sourceBytes=null;sourceType='';documentKind='blank';filename='กระดาษเปล่า';documentRevision++;docToken=newToken();
     pages=[blankPage(0)];boxes=[];boxNodes.clear();selectedId=null;currentPage=0;serial=0;sequenceAfterDelete=false;dismissedAnswerKeys.clear();
     root.PreviewTextEditor?.close();root.AnswerPanel?.reset();root.HandwritingHighlighter?.reset('pdf');
     $('pdfFilename').textContent='';$('pdfStatus').textContent='กระดาษเปล่า · แตะกล่องเพื่อพิมพ์ หรือเพิ่มกล่องข้อความ';$('answerStatus').textContent='';$('identityStatus').textContent='';
@@ -588,9 +589,11 @@
     currentPage=Math.max(0,Math.min(currentPage-shift(currentPage),pages.length-1));documentRevision++;mount();emit(true);return drop.size;
   }
   // Saved work: everything needed to rebuild the document after a reload.
-  function saveState(){
+  // withSource:false leaves out the (possibly large) original file; `token`
+  // names it, so a store can keep one copy per opened document.
+  function saveState({withSource=true}={}){
     if(!pages.length)return null;
-    return {v:1,kind:documentKind,filename,sourceType,source:documentKind==='blank'?null:sourceBytes?.slice()||null,
+    return {v:1,token:docToken,kind:documentKind,filename,sourceType,source:withSource&&documentKind!=='blank'?sourceBytes?.slice()||null:null,
       sources:pages.map(p=>p.blank?null:p.source),boxes:JSON.parse(JSON.stringify(boxes)),paper,includePaper,currentPage,
       highlights:root.HandwritingHighlighter?.snapshot('pdf')||[]};
   }
@@ -611,6 +614,7 @@
     boxes=JSON.parse(JSON.stringify(state.boxes||[])).filter(b=>pages[b.page]);selectedId=null;serial=0;
     for(const b of boxes)serial=Math.max(serial,Number(String(b.id).replace(/\D/g,''))||0);
     root.HandwritingHighlighter?.load?.('pdf',(state.highlights||[]).filter(h=>pages[h.page]));
+    if(state.token)docToken=state.token;
     documentRevision++;clearBoxHistory();mount();selectPage(Math.min(state.currentPage||0,pages.length-1),true);emit(true,true);
     return true;
   }
@@ -649,6 +653,6 @@
     $('deleteBox').addEventListener('click',removeSelected);$('duplicateBox').addEventListener('click',duplicateSelected);
 
   }
-  root.PDFEditor={init,loadFile,saveState,restoreState,clearDocument,activate,newBlank,addPage,removePages,setPaper,renderThumbnail,get paper(){return paper;},get includePaper(){return includePaper;},addBox,choose,applyStyleToEmpty,setGeometry,removeSelected,duplicateSelected,syncSelected,getLayout,mount,exportFile,setAnswer,numberAnswer,importAnswers,originalFile,documentFile,goToPage:selectPage,get currentPage(){return currentPage;},get kind(){return documentKind;},undoBoxes,redoBoxes,get canUndoBoxes(){return boxUndo.length>0;},get canRedoBoxes(){return boxRedo.length>0;},get documentRevision(){return documentRevision;},get active(){return active;},get selected(){return selected();},get boxes(){return boxes;},get pages(){return pages;},get filename(){return filename;}};
+  root.PDFEditor={init,loadFile,saveState,restoreState,get docToken(){return docToken;},clearDocument,activate,newBlank,addPage,removePages,setPaper,renderThumbnail,get paper(){return paper;},get includePaper(){return includePaper;},addBox,choose,applyStyleToEmpty,setGeometry,removeSelected,duplicateSelected,syncSelected,getLayout,mount,exportFile,setAnswer,numberAnswer,importAnswers,originalFile,documentFile,goToPage:selectPage,get currentPage(){return currentPage;},get kind(){return documentKind;},undoBoxes,redoBoxes,get canUndoBoxes(){return boxUndo.length>0;},get canRedoBoxes(){return boxRedo.length>0;},get documentRevision(){return documentRevision;},get active(){return active;},get selected(){return selected();},get boxes(){return boxes;},get pages(){return pages;},get filename(){return filename;}};
 })(window);
 
