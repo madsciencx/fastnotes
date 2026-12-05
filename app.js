@@ -157,7 +157,7 @@ async function exportFile(type,selection){
 }
 $('downloadPdf').addEventListener('click',()=>chooseExportPages('pdf'));$('downloadPng').addEventListener('click',()=>chooseExportPages('png'));
 $('textInput').value=sampleText;displaySettings();
-fetch('glyphs.json?v=gn-real5').then(r=>{if(!r.ok)throw Error('Cannot load handwriting');return r.json();}).then(d=>{data=d;$('sourceCount').textContent=Object.keys(d.glyphs).length+' ตัว';window.PDFEditor.newBlank(sampleText,true);render();}).catch(error=>{console.error(error);$('errorDialog').showModal();});
+fetch('glyphs.json?v=i9').then(r=>{if(!r.ok)throw Error('Cannot load handwriting');return r.json();}).then(d=>{data=d;$('sourceCount').textContent=Object.keys(d.glyphs).length+' ตัว';window.PDFEditor.newBlank(sampleText,true);render();}).catch(error=>{console.error(error);$('errorDialog').showModal();});
 window.HandwritingStudio={config,exportPages:(type,indices)=>exportFile(type,indices),get document(){return documentLayout;},get data(){return data;},setText(text){$('textInput').value=text;render();},resetZoom(){changeZoom(1);},render,toast,refreshExportButtons};
 
 // Structured actions use the same state and renderer as the visible controls.
