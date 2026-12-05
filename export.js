@@ -37,9 +37,14 @@
     const url=URL.createObjectURL(new Blob([raster],{type:'image/svg+xml;charset=utf-8'}));
     const image=new Image();try{await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(Error('ไม่สามารถเตรียมภาพหน้ากระดาษ'));image.src=url;});const canvas=document.createElement('canvas');canvas.width=target?.width??Math.ceil(image.naturalWidth*scale);canvas.height=target?.height??Math.ceil(image.naturalHeight*scale);const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';if(!transparent){ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);}ctx.drawImage(image,0,0,canvas.width,canvas.height);return canvas;}finally{URL.revokeObjectURL(url);}
   }
+  // While a sink is set, vector pen strokes are handed to it instead of being
+  // drawn (the GoodNotes export turns them into ink). Rotated pages keep them.
+  let inkSink=null;
+  const captureInk=sink=>{inkSink=sink||null;};
   async function drawPDFInk(doc,page,svg,placement){
     const vector=root.HandwritingVectorInk,parsed=vector?.parse(svg);
-    if(parsed)vector.draw(page,parsed,placement,root.PDFLib);
+    if(parsed&&inkSink&&!(page.getRotation?.().angle%360))inkSink.push({page,parsed,placement});
+    else if(parsed)vector.draw(page,parsed,placement,root.PDFLib);
     const fallback=parsed?parsed.fallback:svg;
     if(fallback){const canvas=await pageCanvas(fallback,3,true);try{const blob=await canvasBlob(canvas,'image/png'),image=await doc.embedPng(await blob.arrayBuffer());page.drawImage(image,{...placement,rotate:root.PDFLib.degrees(placement.angle)});}finally{canvas.width=canvas.height=1;}}
   }
@@ -82,7 +87,7 @@
           try{root.HandwritingHighlighter.drawCanvas(canvas.getContext('2d'),highlights,i,3);const blob=await canvasBlob(canvas,'image/png'),image=await pdf.embedPng(await blob.arrayBuffer());page.drawImage(image,{x:0,y:0,width:595.28,height:841.89,blendMode:root.PDFLib.BlendMode.Multiply});}finally{canvas.width=canvas.height=1;}
         }
       }
-      return {blob:new Blob([await pdf.save()],{type:'application/pdf'}),name:`handwriting-${new Date().toISOString().slice(0,10)}.pdf`,count:indices.length};
+      return {blob:new Blob([await pdf.save()],{type:'application/pdf'}),name:`handwriting-${new Date().toISOString().slice(0,10)}.pdf`,count:indices.length,pdfPages:pdf.getPages()};
     }
     for(const [position,i]of indices.entries()){
       onProgress(position+1,indices.length);
@@ -103,7 +108,7 @@
   function canShareFile(file,nav=root.navigator){
     try{return !!file&&typeof nav?.share==='function'&&typeof nav?.canShare==='function'&&nav.canShare({files:[file]});}catch{return false;}
   }
-  const api={exportDocument,pdfDocument,zipFiles,pageCanvas,canvasBlob,pageIndices,parsePages,keepPDFPages,createShareFile,canShareFile,drawPDFInk};
+  const api={exportDocument,pdfDocument,zipFiles,pageCanvas,canvasBlob,pageIndices,parsePages,keepPDFPages,createShareFile,canShareFile,drawPDFInk,captureInk};
   root.HandwritingExport=api;
   if(typeof module!=='undefined'&&module.exports)module.exports={...api,crc32};
 })(typeof window!=='undefined'?window:globalThis);

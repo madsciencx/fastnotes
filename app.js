@@ -155,7 +155,7 @@ $('exportPagesForm').addEventListener('submit',event=>{
   const type=pendingExport.type;$('exportPagesDialog').close();exportFile(type,indices);
 });
 // Wrap the exported PDF as a .goodnotes notebook, with a small cover thumbnail.
-async function goodnotesFile(pdf,make,selection){
+async function goodnotesFile(pdf,make,selection,ink=[]){
   const bytes=new Uint8Array(await pdf.blob.arrayBuffer());let thumbnail=null;
   try{
     const first=selection?.length?[Math.min(...selection)]:[0],png=await make('png',first),image=await createImageBitmap(png.blob);
@@ -164,12 +164,13 @@ async function goodnotesFile(pdf,make,selection){
     const jpeg=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.85));thumbnail=new Uint8Array(await jpeg.arrayBuffer());
   }catch(error){console.warn('thumbnail',error);}
   const title=pdf.name.replace(/\.[^.]+$/,'');
-  return {blob:await window.HandwritingGoodNotes.build(bytes,{title,thumbnail}),name:title+'.goodnotes',count:pdf.count};
+  const strokes=window.HandwritingGoodNotes.inkToStrokes(ink,pdf.pdfPages||[]);
+  return {blob:await window.HandwritingGoodNotes.build(bytes,{title,thumbnail,strokes}),name:title+'.goodnotes',count:pdf.count};
 }
 async function exportFile(type,selection){
   if(exporting||!data)return;exporting=true;const pdfMode=window.PDFEditor.active,doc=pdfMode?null:E.layout($('textInput').value,{...config},data,blankElements.offsets);const button=goodnotesExport?$('exportGoodNotes'):type==='pdf'?$('downloadPdf'):$('downloadPng');const original=button.innerHTML;
   $('downloadPng').disabled=true;$('downloadPdf').disabled=true;$('exportGoodNotes').disabled=true;
-  try{const progress=(i,total)=>{button.textContent=`เตรียม ${i}/${total}`;};const make=(kind,pages)=>pdfMode?window.PDFEditor.exportFile(kind,progress,pages):window.HandwritingExport.exportDocument(doc,kind,progress,pages);let file=await make(type,selection);if(goodnotesExport)file=await goodnotesFile(file,make,selection);const count=file.count;if(exportUrl)URL.revokeObjectURL(exportUrl);exportUrl=URL.createObjectURL(file.blob);$('exportLink').href=exportUrl;$('exportLink').download=file.name;$('exportFilename').textContent=file.name;$('exportDescription').textContent=goodnotesExport?`${count} หน้า · ไฟล์ GoodNotes (.goodnotes)`:type==='pdf'?`${count} หน้า ${pdfMode&&window.PDFEditor.kind!=='blank'?'รวมข้อความลายมือบนไฟล์ต้นฉบับแล้ว':'A4 พร้อมนำเข้าแอปจดโน้ต'}` : count>1?`ภาพ PNG ${count} หน้า รวมในไฟล์ ZIP`:'ภาพ PNG ความละเอียดสูง';prepareExportShare(file,goodnotesExport);$('exportDialog').showModal();}
+  try{const progress=(i,total)=>{button.textContent=`เตรียม ${i}/${total}`;};const make=(kind,pages)=>pdfMode?window.PDFEditor.exportFile(kind,progress,pages):window.HandwritingExport.exportDocument(doc,kind,progress,pages);let file;if(goodnotesExport){const ink=[];window.HandwritingExport.captureInk(ink);try{file=await make('pdf',selection);}finally{window.HandwritingExport.captureInk(null);}file=await goodnotesFile(file,make,selection,ink);}else file=await make(type,selection);const count=file.count;if(exportUrl)URL.revokeObjectURL(exportUrl);exportUrl=URL.createObjectURL(file.blob);$('exportLink').href=exportUrl;$('exportLink').download=file.name;$('exportFilename').textContent=file.name;$('exportDescription').textContent=goodnotesExport?`${count} หน้า · ไฟล์ GoodNotes (.goodnotes)`:type==='pdf'?`${count} หน้า ${pdfMode&&window.PDFEditor.kind!=='blank'?'รวมข้อความลายมือบนไฟล์ต้นฉบับแล้ว':'A4 พร้อมนำเข้าแอปจดโน้ต'}` : count>1?`ภาพ PNG ${count} หน้า รวมในไฟล์ ZIP`:'ภาพ PNG ความละเอียดสูง';prepareExportShare(file,goodnotesExport);$('exportDialog').showModal();}
   catch(error){console.error(error);toast(error.message||'ส่งออกไม่สำเร็จ ลองใหม่อีกครั้ง');}
   finally{exporting=false;button.innerHTML=original;refreshExportButtons();}
 }

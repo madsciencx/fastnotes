@@ -542,7 +542,7 @@
         pdfPages[sourceOf(i)].drawImage(image,{x:placement.x,y:placement.y,width:placement.width,height:placement.height,rotate:root.PDFLib.degrees(placement.angle),blendMode:root.PDFLib.BlendMode.Multiply});canvas.width=1;canvas.height=1;
       }
       X.keepPDFPages(doc,indices.map(sourceOf));
-      return {blob:new Blob([await doc.save()],{type:'application/pdf'}),name:outputName('pdf'),count:indices.length};
+      return {blob:new Blob([await doc.save()],{type:'application/pdf'}),name:outputName('pdf'),count:indices.length,pdfPages:doc.getPages()};
     }
     const files=[];
     for(const [position,i]of indices.entries()){
