@@ -67,9 +67,9 @@
     observer=new IntersectionObserver(entries=>{for(const entry of entries){const info=pages[Number(entry.target.dataset.page)];if(entry.isIntersecting)paintPage(info);else{info.task?.cancel();info.task=null;info.rendered=false;info.canvas.width=1;info.canvas.height=1;info.element.classList.remove('pdf-rendered');}}},{root:$('paperScroll'),rootMargin:'500px'});
     pages.forEach(p=>observer.observe(p.element));renderBoxes();selectPage(currentPage);
   }
-  async function loadFile(file){
-    if(loading||!file)return;
-    if((boxes.some(b=>b.text.trim())||root.HandwritingHighlighter?.hasInk('pdf'))&&!confirm('เปิดไฟล์ใหม่แทนไฟล์เดิม? ส่งออกงานเดิมก่อน หากต้องการเก็บข้อความและไฮไลต์ที่เพิ่มไว้'))return;
+  async function loadFile(file,{confirmed=false,quiet=false}={}){
+    if(loading||!file)return false;
+    if(!confirmed&&(boxes.some(b=>b.text.trim())||root.HandwritingHighlighter?.hasInk('pdf'))&&!confirm('เปิดไฟล์ใหม่แทนไฟล์เดิม? ส่งออกงานเดิมก่อน หากต้องการเก็บข้อความและไฮไลต์ที่เพิ่มไว้'))return;
     if(scan){scan.cancelled=true;scan.task?.cancel();}
     loading=true;$('uploadPdf').disabled=true;$('clearPdf').disabled=true;$('pdfStatus').textContent='กำลังเปิดไฟล์…';let candidate=null,task=null,passwordRequired=false;
     try{
@@ -91,10 +91,11 @@
       $('pdfPageSelect').replaceChildren(...pages.map(p=>{const option=document.createElement('option');option.value=p.index;option.textContent=`${p.index+1} / ${pages.length}`;return option;}));
       $('pdfFilename').textContent=filename;$('pdfFilename').title=filename;
       $('pdfStatus').textContent=`${filename} · ${pages.length} หน้า · เปิดในอุปกรณ์ของคุณ${converted.note?' · '+converted.note:''}`;
-      $('answerStatus').textContent='';root.HandwritingHighlighter?.reset('pdf');active=true;clearBoxHistory();mount();emit(true,true);options.toast('เปิดไฟล์แล้ว กด “ค้นหาเส้นคำตอบ” หรือเพิ่มกล่องเองได้');
-      $('identityStatus').textContent='';
+      $('answerStatus').textContent='';root.HandwritingHighlighter?.reset('pdf');active=true;clearBoxHistory();mount();emit(true,true);if(!quiet)options.toast('เปิดไฟล์แล้ว กด “ค้นหาเส้นคำตอบ” หรือเพิ่มกล่องเองได้');
+      $('identityStatus').textContent='';return true;
     }catch(error){console.error(error);if(task)await task.destroy().catch(()=>{});const message=passwordRequired?'PDF นี้มีรหัสผ่าน กรุณาเปิดและบันทึกฉบับไม่มีรหัสผ่านก่อน':/^(ไฟล์|PDF เกิน|ภาพ|TIFF|เปิดภาพ|เปิดตัวอ่าน|สร้างภาพ|ไม่พบภาพ)/.test(error.message||'')?error.message:'เปิดไฟล์ไม่สำเร็จ กรุณาเลือก PDF หรือภาพที่สมบูรณ์';$('pdfStatus').textContent=message;options.toast(message);}
     finally{loading=false;$('uploadPdf').disabled=false;$('clearPdf').disabled=false;$('pdfInput').value='';}
+    return false;
   }
   async function clearDocument(confirmed=false){
     if(loading||!pages.length)return;
@@ -574,6 +575,33 @@
     if(!boxes.some(b=>b.id===selectedId))selectedId=null;
     currentPage=Math.max(0,Math.min(currentPage-shift(currentPage),pages.length-1));documentRevision++;mount();emit(true);return drop.size;
   }
+  // Saved work: everything needed to rebuild the document after a reload.
+  function saveState(){
+    if(!pages.length)return null;
+    return {v:1,kind:documentKind,filename,sourceType,source:documentKind==='blank'?null:sourceBytes?.slice()||null,
+      sources:pages.map(p=>p.blank?null:p.source),boxes:JSON.parse(JSON.stringify(boxes)),paper,includePaper,currentPage,
+      highlights:root.HandwritingHighlighter?.snapshot('pdf')||[]};
+  }
+  async function restoreState(state){
+    if(!state||state.v!==1||loading)return false;
+    if(state.kind==='blank'){
+      if(!await newBlank('',true))return false;
+      while(pages.length<state.sources.length)pages.push(blankPage(pages.length));
+    }else{
+      if(!state.source)return false;
+      const file=new File([state.source],state.filename||'งานที่บันทึกไว้',{type:state.sourceType||'application/pdf'});
+      if(!await loadFile(file,{confirmed:true,quiet:true}))return false;
+      const keep=new Set(state.sources),drop=pages.filter(p=>!keep.has(p.source)).map(p=>p.index);
+      if(drop.length&&drop.length<pages.length)removePages(drop);
+    }
+    setPaper(state.paper,state.includePaper);
+    for(const node of boxNodes.values())node.remove();boxNodes.clear();
+    boxes=JSON.parse(JSON.stringify(state.boxes||[])).filter(b=>pages[b.page]);selectedId=null;serial=0;
+    for(const b of boxes)serial=Math.max(serial,Number(String(b.id).replace(/\D/g,''))||0);
+    root.HandwritingHighlighter?.load?.('pdf',(state.highlights||[]).filter(h=>pages[h.page]));
+    documentRevision++;clearBoxHistory();mount();selectPage(Math.min(state.currentPage||0,pages.length-1),true);emit(true,true);
+    return true;
+  }
   function setPaper(style,include=includePaper){
     paper=['ruled','grid','dots','blank'].includes(style)?style:'ruled';includePaper=!!include;
     for(const b of boxes)if(pages[b.page]?.blank)b.lineSnap=paper==='ruled'?RULE_STEP:undefined;renderBoxes();
@@ -609,6 +637,6 @@
     $('deleteBox').addEventListener('click',removeSelected);$('duplicateBox').addEventListener('click',duplicateSelected);
 
   }
-  root.PDFEditor={init,loadFile,clearDocument,activate,newBlank,addPage,removePages,setPaper,renderThumbnail,get paper(){return paper;},get includePaper(){return includePaper;},addBox,choose,applyStyleToEmpty,setGeometry,removeSelected,duplicateSelected,syncSelected,getLayout,mount,exportFile,setAnswer,numberAnswer,importAnswers,originalFile,documentFile,goToPage:selectPage,get currentPage(){return currentPage;},get kind(){return documentKind;},undoBoxes,redoBoxes,get canUndoBoxes(){return boxUndo.length>0;},get canRedoBoxes(){return boxRedo.length>0;},get documentRevision(){return documentRevision;},get active(){return active;},get selected(){return selected();},get boxes(){return boxes;},get pages(){return pages;},get filename(){return filename;}};
+  root.PDFEditor={init,loadFile,saveState,restoreState,clearDocument,activate,newBlank,addPage,removePages,setPaper,renderThumbnail,get paper(){return paper;},get includePaper(){return includePaper;},addBox,choose,applyStyleToEmpty,setGeometry,removeSelected,duplicateSelected,syncSelected,getLayout,mount,exportFile,setAnswer,numberAnswer,importAnswers,originalFile,documentFile,goToPage:selectPage,get currentPage(){return currentPage;},get kind(){return documentKind;},undoBoxes,redoBoxes,get canUndoBoxes(){return boxUndo.length>0;},get canRedoBoxes(){return boxRedo.length>0;},get documentRevision(){return documentRevision;},get active(){return active;},get selected(){return selected();},get boxes(){return boxes;},get pages(){return pages;},get filename(){return filename;}};
 })(window);
 

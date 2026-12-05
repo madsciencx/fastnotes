@@ -398,3 +398,8 @@ a.gn-row:not([href]),a.gn-row[hidden]{display:none!important}
 .ai-settings .identity-grid label{display:grid;gap:4px}
 .ai-settings>.section-heading{margin:0}
 #aiPopover .ai-answers{margin-top:6px;padding-top:12px;border-top:1px solid var(--c-line)}
+
+.saved-work-banner{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:999px;background:#1d2433;color:#fff;font-size:14px;box-shadow:0 8px 28px #0003;max-width:calc(100vw - 24px)}
+.saved-work-banner button{border:0;border-radius:999px;font:inherit;cursor:pointer}
+.saved-work-banner .restore{padding:6px 14px;background:#4f8cff;color:#fff;font-weight:600}
+.saved-work-banner .dismiss{width:30px;height:30px;background:transparent;color:#fff9}
