@@ -20,6 +20,11 @@
 5. เปิด **Execution log** แล้วคัดลอก**รหัส** (ตัวอักษรยาว ๆ) เก็บไว้
 6. (ไม่บังคับ) รัน `testList` เพื่อดูว่าดึงงานได้กี่ชิ้น
 
+### เลือกเฉพาะบางห้อง (ไม่บังคับ)
+
+ใส่ชื่อห้องใน `COURSES` บนสุดของ `Code.gs` (ชื่อต้องตรงกับใน Classroom) แล้วรัน `debugCourses` เพื่อดูว่าห้องไหนถูกนับ (✅) / ข้าม (⬜) ถ้าเว้นว่าง `[]` จะดึงทุกห้อง
+แก้หลัง Deploy แล้ว ต้อง **Deploy → Manage deployments → ✏️ → Version: New version → Deploy**
+
 ## ขั้นที่ 2 — Deploy เป็น Web app
 
 1. **Deploy → New deployment** → ⚙️ เลือก **Web app**

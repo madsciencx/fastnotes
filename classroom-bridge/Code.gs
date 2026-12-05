@@ -15,6 +15,11 @@ const LOOKBACK_DAYS = 120;               // งานที่อัปเดต
 const CLASSROOM_API = 'https://classroom.googleapis.com/v1/';
 const DONE_STATES = { TURNED_IN: true, RETURNED: true };
 
+// ห้องเรียนที่จะดึงงาน — ชื่อต้องตรงกับใน Classroom (ช่องว่างซ้ำ / ตัวพิมพ์เล็กใหญ่ไม่มีผล)
+// เว้นว่าง [] = ทุกห้อง · แก้แล้วรัน debugCourses เพื่อเช็ก
+const COURSES = [
+];
+
 // ===================== ตั้งค่าครั้งแรก =====================
 
 /** รันครั้งเดียว: สร้างรหัสลับ แล้วคัดลอกจาก Log ไปใส่ใน FastNotes (รันซ้ำ = เปลี่ยนรหัสใหม่) */
@@ -22,6 +27,14 @@ function setupKey() {
   const key = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
   PropertiesService.getScriptProperties().setProperty('FASTNOTES_KEY', key);
   console.log('รหัสสำหรับ FastNotes (เก็บเป็นความลับ):\n%s', key);
+}
+
+/** ดูว่าห้องไหนถูกนับ (✅) / ข้าม (⬜) และชื่อใน COURSES ที่สะกดไม่ตรง */
+function debugCourses() {
+  const all = listAllParallel_([coursesUrl_()], 'courses').items[0];
+  all.forEach(c => console.log('%s %s', wanted_(c.name) ? '✅' : '⬜', c.name));
+  const names = all.map(c => normalizeName_(c.name));
+  COURSES.filter(n => names.indexOf(normalizeName_(n)) < 0).forEach(n => console.warn('ไม่พบห้อง: %s', n));
 }
 
 /** ทดสอบใน editor: ดูว่าดึงงานได้กี่ชิ้น */
@@ -70,10 +83,9 @@ function checkKey_(key) {
 
 function listWork_() {
   const since = new Date(Date.now() - LOOKBACK_DAYS * 864e5);
-  const courses = listAllParallel_([CLASSROOM_API + 'courses?studentId=me&courseStates=ACTIVE&pageSize=100&fields=' +
-    encodeURIComponent('courses(id,name),nextPageToken')], 'courses');
+  const courses = listAllParallel_([coursesUrl_()], 'courses');
   if (courses.errors[0]) throw new Error('ดึงรายชื่อห้องไม่ได้: ' + courses.errors[0]);
-  const list = courses.items[0];
+  const list = courses.items[0].filter(c => wanted_(c.name));
   const errors = [];
 
   const workFields = 'courseWork(id,title,alternateLink,dueDate,dueTime,updateTime,materials(driveFile(driveFile(id,title)))),nextPageToken';
@@ -115,6 +127,21 @@ function listWork_() {
   items.forEach(it => it.files.forEach(f => { ids[f.id] = true; }));
   CacheService.getUserCache().put('fastnotes_files', JSON.stringify(Object.keys(ids)), 6 * 3600);
   return { items, errors };
+}
+
+function coursesUrl_() {
+  return CLASSROOM_API + 'courses?studentId=me&courseStates=ACTIVE&pageSize=100&fields=' +
+    encodeURIComponent('courses(id,name),nextPageToken');
+}
+
+function normalizeName_(s) {
+  return String(s || '').replace(/s+/g, ' ').trim().toLowerCase();
+}
+
+function wanted_(name) {
+  if (!COURSES.length) return true;
+  const n = normalizeName_(name);
+  return COURSES.some(c => normalizeName_(c) === n);
 }
 
 function allowedFile_(id) {
