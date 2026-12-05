@@ -375,3 +375,18 @@ dialog select,dialog input[type=text],dialog input[type=url],dialog input[type=p
 .ai-answers [role=status]:empty{display:none}
 .openrouter-get{float:right;font-weight:600}
 .sidebar #copyAiPrompt.copied,.sidebar #copyAiPrompt.copied:disabled{background:#dcfce7;border-color:#22c55e;color:#15803d}
+/* Side panel: answer boxes only. Document actions live in the top bar, AI settings in a popover. */
+.sidebar .sidebar-heading,.sidebar #aiPanel,#pdfStatus,#answerControls,#clearPdf,.question-answers>.section-heading,#questionAnswerEmpty,.sidebar-bottom{display:none!important}
+.gn-icon.busy svg{animation:gn-busy 1s ease-in-out infinite}
+@keyframes gn-busy{50%{opacity:.35}}
+.ai-settings{max-height:calc(100vh - 90px);overflow:auto;padding:14px;gap:10px}
+.ai-settings .openrouter-box{margin:0}
+.ai-settings .ai-answers{display:grid;gap:8px}
+.ai-settings .ai-answers[hidden]{display:none}
+.ai-settings textarea,.ai-settings select,.ai-settings input[type=password],.ai-settings input[type=text]{width:100%;box-sizing:border-box;border:1px solid var(--c-line-2,#d6dae2);border-radius:10px;padding:8px;font:inherit;background:#fff;color:var(--c-text,#111)}
+.ai-settings label{font-size:13px;color:var(--c-text-2,#555)}
+.ai-settings .button{width:100%;box-sizing:border-box;justify-content:center;text-align:center}
+.ai-settings .openrouter-key .button{width:auto}
+.ai-settings .section-heading h2{font-size:14px;margin:0}
+.ai-settings [role=status]:empty{display:none}
+.ai-settings #copyAiPrompt.copied{background:#dcfce7;border-color:#22c55e;color:#15803d}

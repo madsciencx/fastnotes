@@ -76,11 +76,11 @@
   const paperChanged=()=>{editor().setPaper($('pagePaper').value,$('pageIncludePaper').checked);if(open)build();};
   $('pagePaper').addEventListener('change',paperChanged);$('pageIncludePaper').addEventListener('change',paperChanged);
 
-  /* AI tool: opens the side panel on the AI tab; tapping again closes it. */
+  /* Answers tool: opens the side panel with the answer boxes; tapping again closes it. */
   const sidebarOpen=()=>$('sidebarToggle').getAttribute('aria-expanded')==='true';
-  const aiShown=()=>sidebarOpen()&&$('aiTab').getAttribute('aria-selected')==='true';
+  const aiShown=sidebarOpen;
   function syncAI(){$('aiTool').setAttribute('aria-pressed',String(aiShown()));}
-  $('aiTool').addEventListener('click',()=>{if(aiShown())root.WorkspaceUI.showSidebar(false);else root.WorkspaceUI.showPanel('ai',true);syncAI();});
+  $('aiTool').addEventListener('click',()=>{if(aiShown())root.WorkspaceUI.showSidebar(false);else root.WorkspaceUI.showPanel('work',true);syncAI();});
   for(const id of ['sidebarToggle','aiTab'])new MutationObserver(syncAI).observe($(id),{attributes:true,attributeFilter:['aria-expanded','aria-selected']});
   syncAI();
 

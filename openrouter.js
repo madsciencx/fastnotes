@@ -8,7 +8,9 @@
   const MAX_PAGES=10;
   let models=[],busy=null;
   const store={get(k){try{return root.localStorage.getItem(k)||'';}catch{return '';}},set(k,v){try{v?root.localStorage.setItem(k,v):root.localStorage.removeItem(k);return true;}catch{return false;}}};
-  const status=text=>{$('orStatus').textContent=text;};
+  let toastTimer=0;
+  // The status line lives in the AI settings popover; when that is closed, show it as a toast instead.
+  const status=text=>{$('orStatus').textContent=text;const toast=$('toast'),pop=$('aiSettingsPopover');if(!toast||!pop||!pop.hidden||!text)return;toast.textContent=text;toast.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('visible'),4000);};
   const vision=m=>(m.architecture?.input_modalities||[]).includes('image');
 
   function fillModels(list){

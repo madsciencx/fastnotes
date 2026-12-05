@@ -2,17 +2,19 @@
 <html lang="th">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#16181d">
+  <meta name="color-scheme" content="dark">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap">
-  <title>Handwriting Studio</title>
+  <title>FastNote</title>
   <meta name="description" content="พิมพ์ด้วยลายมือของคุณ ปรับน้ำหนักเส้นและแนวขึ้นลงรายบรรทัด แล้วส่งออกเป็น PDF หรือภาพ">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%2333435f'/%3E%3Cpath d='M14 42Q22 18 32 33T52 22M13 49Q30 39 51 45' fill='none' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css?v=learning-hub1">
-  <script defer src="science.js?v=numeric-punctuation1"></script><script defer src="engine.js?v=aa2"></script><script defer src="element-model.js"></script><script defer src="vector-ink.js?v=1"></script><script defer src="export.js?v=smooth-vector1"></script><script defer src="pdf-model.js?v=pages1"></script><script defer src="preferences.js?v=drift1"></script><script defer src="answer-lines.js?v=pale-rules1"></script><script defer src="vendor/tesseract/tesseract.min.js"></script><script defer src="questions.js?v=pale-rules1"></script><script defer src="vendor/pdf-lib/pdf-lib.min.js"></script><script defer src="image-document.js?v=speed-select2"></script><script defer src="table-answers.js?v=table4"></script><script defer src="preview-text.js?v=watch2"></script><script defer src="identity-fields.js?v=name-space1"></script><script defer src="pdf-editor.js?v=onetap1"></script><script defer src="element-editor.js?v=lasso2"></script><script defer src="answer-panel.js?v=copy1"></script><script defer src="openrouter.js?v=or3"></script><script defer src="highlighter.js?v=pages1"></script><script defer src="app.js?v=ai1"></script>
-  <script defer src="workspace-ui.js?v=clean1"></script><script defer src="goodnotes-ui.js?v=clean1"></script><script defer src="page-overview.js?v=panel2"></script><script defer src="classroom.js?v=5"></script>
+  <script defer src="science.js?v=numeric-punctuation1"></script><script defer src="engine.js?v=aa2"></script><script defer src="element-model.js"></script><script defer src="vector-ink.js?v=1"></script><script defer src="export.js?v=smooth-vector1"></script><script defer src="pdf-model.js?v=pages1"></script><script defer src="preferences.js?v=drift1"></script><script defer src="answer-lines.js?v=pale-rules1"></script><script defer src="vendor/tesseract/tesseract.min.js"></script><script defer src="questions.js?v=pale-rules1"></script><script defer src="vendor/pdf-lib/pdf-lib.min.js"></script><script defer src="image-document.js?v=speed-select2"></script><script defer src="table-answers.js?v=table4"></script><script defer src="preview-text.js?v=watch2"></script><script defer src="identity-fields.js?v=name-space1"></script><script defer src="pdf-editor.js?v=onetap1"></script><script defer src="element-editor.js?v=lasso2"></script><script defer src="answer-panel.js?v=copy1"></script><script defer src="openrouter.js?v=bar1"></script><script defer src="highlighter.js?v=pages1"></script><script defer src="app.js?v=ai1"></script>
+  <script defer src="workspace-ui.js?v=clean1"></script><script defer src="goodnotes-ui.js?v=bar1"></script><script defer src="page-overview.js?v=bar1"></script><script defer src="classroom.js?v=5"></script>
   <link rel="stylesheet" href="highlighter.css?v=1">
-  <link rel="stylesheet" href="goodnotes-ui.css?v=or3">
+  <link rel="stylesheet" href="goodnotes-ui.css?v=bar1">
+  <link rel="stylesheet" href="dark.css?v=2">
 </head>
 <body>
   <!-- Row 1 · navigation bar -->
@@ -26,6 +28,7 @@
     <div class="gn-nav-side gn-nav-right">
       <button id="gnUndo" class="gn-icon" aria-label="ย้อนกลับ" title="ย้อนกลับ" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
       <button id="gnRedo" class="gn-icon" aria-label="ทำซ้ำ" title="ทำซ้ำ" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5m5 5H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+<button id="detectTop" class="gn-icon" title="ค้นหาเส้นคำตอบ" aria-label="ค้นหาเส้นคำตอบ" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5M7.5 10.5h6"/></svg></button><button id="clearTop" class="gn-icon" title="ล้าง PDF / ภาพ" aria-label="ล้าง PDF / ภาพ" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6.5h15M9.5 6.5V4.5h5v2M6.5 6.5l1 13h9l1-13M10.5 10.5v6M13.5 10.5v6"/></svg></button><button id="aiGenerateTop" class="gn-icon" title="สร้างคำตอบด้วย AI" aria-label="สร้างคำตอบด้วย AI" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3.5 12.6 8a3 3 0 0 0 1.9 1.9L19 11.5l-4.5 1.6a3 3 0 0 0-1.9 1.9L11 19.5 9.4 15a3 3 0 0 0-1.9-1.9L3 11.5l4.5-1.6A3 3 0 0 0 9.4 8z"/><path d="M18.5 3v3.5M16.75 4.75h3.5"/></svg></button><button id="aiSettingsButton" class="gn-icon" aria-haspopup="dialog" aria-controls="aiSettingsPopover" aria-expanded="false" title="ตั้งค่า AI" aria-label="ตั้งค่า AI"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg></button>
       <button id="classroomButton" class="gn-icon gn-classroom" aria-haspopup="dialog" aria-controls="classroomDialog" title="นำเข้างานจาก Google Classroom"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="10.5" r="2.2"/><path d="M8 16.5c.8-1.8 2.2-2.6 4-2.6s3.2.8 4 2.6"/></svg><span>Classroom</span></button>
       <button id="uploadPdf" class="gn-icon open-document" aria-label="เปิด PDF หรือภาพ" title="เปิด PDF หรือภาพ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8zM14 3v5h5M12 11v6m-3-3h6"/></svg></button>
     </div>
@@ -38,7 +41,7 @@
       <button id="eraserTool" class="gn-tool" aria-pressed="false" title="ยางลบไฮไลต์"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 19 11.3-11.3a1.6 1.6 0 0 0 0-2.3l-1.7-1.7a1.6 1.6 0 0 0-2.3 0L3.7 15.3a1.6 1.6 0 0 0 0 2.3L5.1 19z"/><path d="m9.5 9.5 5 5M8 19h12"/></svg><span class="gn-tool-label">ยางลบ</span></button>
       <button id="highlighterToggle" class="gn-tool" aria-pressed="false" title="ไฮไลต์"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 13.5 6.5-9.6a1.4 1.4 0 0 1 2-.3l2.2 1.6a1.4 1.4 0 0 1 .3 2L13.5 16.5z"/><path d="M9 13.5 7.5 17l1.6 1.2 4.4-1.7"/><path class="gn-tool-line" d="M3.5 22h17"/></svg><span class="gn-tool-label">ไฮไลต์</span></button>
       <button id="elementToggle" class="gn-tool" aria-pressed="false" title="บ่วงบาศ · เลื่อนตัวอักษร"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12.5" cy="9.5" rx="8" ry="5.5" stroke-dasharray="2.6 2.2"/><path d="M7.5 13.5c-1.6 1.4-1.8 3.4-.6 4.6 1 1 2.6.8 3.1 2.4"/></svg><span class="gn-tool-label">บ่วงบาศ</span></button>
-      <button id="aiTool" class="gn-tool" aria-pressed="false" aria-controls="workspaceSidebar" title="AI · นำเข้าคำตอบ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3.5 12.6 8a3 3 0 0 0 1.9 1.9L19 11.5l-4.5 1.6a3 3 0 0 0-1.9 1.9L11 19.5 9.4 15a3 3 0 0 0-1.9-1.9L3 11.5l4.5-1.6A3 3 0 0 0 9.4 8z"/><path d="M18.5 3v3.5M16.75 4.75h3.5"/></svg><span class="gn-tool-label">AI</span></button>
+      <button id="aiTool" class="gn-tool" aria-pressed="false" aria-controls="workspaceSidebar" title="คำตอบรายข้อ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.75" cy="6.5" r="1.2"/><circle cx="4.75" cy="12" r="1.2"/><circle cx="4.75" cy="17.5" r="1.2"/></svg><span class="gn-tool-label">คำตอบ</span></button>
       <span id="pdfToolbar" class="pdf-toolbar" hidden><span id="pdfFilename"></span><button id="addBoxToolbar" class="gn-tool" title="เพิ่มกล่องข้อความ"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M8 9h8m-4 0v7"/></svg><span class="gn-tool-label">กล่องข้อความ</span></button></span>
     </div>
     <span class="gn-divider" aria-hidden="true"></span>
@@ -63,6 +66,26 @@
     </div>
   </div>
 
+  <div id="aiSettingsPopover" class="gn-popover ai-settings" role="dialog" aria-label="ตั้งค่า AI" hidden>
+        <div class="openrouter-box">
+          <div class="section-heading"><h2>สร้างคำตอบด้วย AI ฟรี</h2></div>
+          <label for="orKey">OpenRouter API Key <a class="openrouter-get" href="https://openrouter.ai/keys" target="_blank" rel="noopener">รับคีย์</a></label><div class="openrouter-key"><input id="orKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…"><button id="orShowKey" class="button secondary" type="button">แสดง</button><button id="orForget" class="button secondary" type="button">ลบ</button></div>
+          <label for="orModel">โมเดลฟรี</label><select id="orModel"><option>กำลังโหลดรายชื่อโมเดล…</option></select>
+          <button id="orGenerate" class="button primary" type="button">สร้างคำตอบด้วย AI</button>
+          <p id="orStatus" class="document-note" role="status"></p>
+        </div>
+        <p id="aiEmpty" class="panel-empty" hidden></p><section id="aiAnswers" class="ai-answers" hidden>
+        <div class="section-heading"><h2>วางคำตอบจาก AI อื่น</h2></div>
+        <a id="aiOriginalPdf" class="button secondary" download>ดาวน์โหลดไฟล์ต้นฉบับ</a><a id="aiPdfCopy" class="button secondary" download hidden>ดาวน์โหลดเป็น PDF สำหรับ AI</a>
+        <textarea id="aiPrompt" readonly rows="5" hidden aria-label="พรอมต์สำหรับ AI"></textarea>
+        <button id="copyAiPrompt" class="button secondary" disabled>คัดลอกพรอมต์</button>
+        <label for="aiAnswerInput">คำตอบที่ได้จาก AI</label><textarea id="aiAnswerInput" maxlength="200000" rows="7" spellcheck="false" placeholder='{"answers":[{"question":"1","page":1,"answer":"คำตอบ"}]}'></textarea>
+        <label id="aiAnswerSetField" for="aiAnswerSet" hidden>ชุดคำตอบที่จะนำเข้า<select id="aiAnswerSet"></select></label>
+        <label class="checkbox"><input id="replaceAiAnswers" type="checkbox">แทนที่ข้อที่มีคำตอบแล้วด้วย</label>
+        <button id="importAiAnswers" class="button primary" disabled>นำเข้าคำตอบตามเลขข้อ</button>
+        <p id="aiImportStatus" class="document-note" role="status"></p>
+        </section>
+  </div>
   <main class="workspace"><button id="sidebarBackdrop" class="sidebar-backdrop" aria-label="ปิดแผงด้านข้าง" tabindex="-1" hidden></button>
     <aside id="workspaceSidebar" class="sidebar" aria-label="คำตอบ และ AI">
       <div class="sidebar-heading"><div class="sidebar-title"><button id="sidebarClose" class="gn-text-btn" aria-label="ซ่อนแผงด้านข้าง">ปิด</button><strong>ใบงานของฉัน</strong><span class="gn-spacer"></span></div>
@@ -96,24 +119,7 @@
         <div class="answer-jump"><label for="answerJump">ไปที่ข้อ</label><select id="answerJump" aria-label="ไปยังคำตอบรายข้อ"><option value="">ยังไม่มีช่องคำตอบ</option></select></div><div id="questionAnswerList"></div>
       </section>
       </div>
-      <div id="aiPanel" role="tabpanel" aria-labelledby="aiTab" hidden><p id="aiEmpty" class="panel-empty">เปิดใบงานก่อน</p><section id="aiAnswers" class="control-section ai-answers" hidden>
-        <div class="openrouter-box">
-          <div class="section-heading"><h2>สร้างคำตอบด้วย AI ฟรี</h2></div>
-          <label for="orKey">OpenRouter API Key <a class="openrouter-get" href="https://openrouter.ai/keys" target="_blank" rel="noopener">รับคีย์</a></label><div class="openrouter-key"><input id="orKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…"><button id="orShowKey" class="button secondary" type="button">แสดง</button><button id="orForget" class="button secondary" type="button">ลบ</button></div>
-          <label for="orModel">โมเดลฟรี</label><select id="orModel"><option>กำลังโหลดรายชื่อโมเดล…</option></select>
-          <button id="orGenerate" class="button primary" type="button">สร้างคำตอบด้วย AI</button>
-          <p id="orStatus" class="document-note" role="status"></p>
-        </div>
-        <div class="section-heading"><h2>นำเข้าคำตอบจาก AI</h2></div>
-        <a id="aiOriginalPdf" class="button secondary" download>ดาวน์โหลดไฟล์ต้นฉบับ</a><a id="aiPdfCopy" class="button secondary" download hidden>ดาวน์โหลดเป็น PDF สำหรับ AI</a>
-        <textarea id="aiPrompt" readonly rows="5" hidden aria-label="พรอมต์สำหรับ AI"></textarea>
-        <button id="copyAiPrompt" class="button secondary" disabled>คัดลอกพรอมต์</button>
-        <label for="aiAnswerInput">คำตอบที่ได้จาก AI</label><textarea id="aiAnswerInput" maxlength="200000" rows="7" spellcheck="false" placeholder='{"answers":[{"question":"1","page":1,"answer":"คำตอบ"}]}'></textarea>
-        <label id="aiAnswerSetField" for="aiAnswerSet" hidden>ชุดคำตอบที่จะนำเข้า<select id="aiAnswerSet"></select></label>
-        <label class="checkbox"><input id="replaceAiAnswers" type="checkbox">แทนที่ข้อที่มีคำตอบแล้วด้วย</label>
-        <button id="importAiAnswers" class="button primary" disabled>นำเข้าคำตอบตามเลขข้อ</button>
-        <p id="aiImportStatus" class="document-note" role="status"></p>
-      </section></div>
+      <div id="aiPanel" role="tabpanel" aria-labelledby="aiTab" hidden></div>
       <div class="sidebar-bottom">ประมวลผลในอุปกรณ์ของคุณ · ส่งออกงานก่อนปิดหน้า</div>
       <span id="sourceCount" hidden></span><button id="previewToggle" hidden>ดูหน้ากระดาษ</button>
     </aside>
