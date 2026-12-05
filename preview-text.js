@@ -19,27 +19,44 @@
   function hit(list,x,y){
     const distance=r=>Math.max(r.top-y,0,y-r.bottom);
     const row=[...list].sort((a,b)=>distance(a)-distance(b)||Math.abs(a.y-y)-Math.abs(b.y-y))[0];if(!row)return {offset:0,row:0};
-    const point=[...row.points].sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)||b.offset-a.offset)[0];return {offset:point.offset,row:row.i};
+    let point=row.points[0],best=Infinity;for(const p of row.points){const d=Math.hypot(p.x-x,p.y-y);if(d<best||d===best&&p.offset>point.offset){best=d;point=p;}}return {offset:point.offset,row:row.i};
   }
   function caret(list,offset,preferred=null){
     const matches=list.filter(r=>offset>=r.start&&offset<=r.end),row=matches.find(r=>r.i===preferred)||matches.at(-1)||list.find(r=>r.start>offset)||list.at(-1);if(!row)return {x:12,y:26,row:0};
     const before=[...row.points].filter(p=>p.offset<=offset).at(-1)||row.points[0],after=row.points.find(p=>p.offset>=offset)||row.points.at(-1),fraction=after.offset>before.offset?(offset-before.offset)/(after.offset-before.offset):0;
     return {x:before.x+(after.x-before.x)*fraction,y:before.y+(after.y-before.y)*fraction,row:row.i};
   }
+  const segmenter=typeof Intl!=='undefined'&&Intl.Segmenter?new Intl.Segmenter('th',{granularity:'word'}):null;
+  function wordAt(text,offset){
+    if(segmenter){let best=null;for(const seg of segmenter.segment(text)){const a=seg.index,b=a+seg.segment.length;if(offset>=a&&offset<=b&&(!best||seg.isWordLike&&!best.word||offset<b&&best.end===offset))best={start:a,end:b,word:seg.isWordLike};if(a>offset)break;}if(best)return best;}
+    const left=text.slice(0,offset).search(/\S+$/),right=text.slice(offset).search(/\s/);return {start:left<0?offset:left,end:right<0?text.length:offset+right};
+  }
+  function lineAt(text,offset){const a=text.lastIndexOf('\n',offset-1)+1,b=text.indexOf('\n',offset);return {start:a,end:b<0?text.length:b};}
+  let lastTap=null;
+  // Counts quick repeated taps/clicks at the same spot: 1 caret, 2 word, 3 line.
+  function tapCount(key,x,y){const now=Date.now(),n=lastTap&&lastTap.key===key&&now-lastTap.time<450&&Math.hypot(x-lastTap.x,y-lastTap.y)<14?lastTap.n%3+1:1;lastTap={key,x,y,time:now,n};return n;}
   let options,input,target=null,preferred=null,composing=false,overlay=null,drag=null,touchTap=null;
   const NS='http://www.w3.org/2000/svg';
   function svg(tag,attrs){const node=document.createElementNS(NS,tag);for(const [k,v]of Object.entries(attrs))node.setAttribute(k,v);return node;}
   const activeOffset=()=>input.selectionDirection==='backward'?input.selectionStart:input.selectionEnd;
   function surface(){return target&&options.surface(target,activeOffset());}
   function close(){drag=null;target=null;overlay?.remove();overlay=null;input?.classList.remove('preview-input-active');if(input&&document.activeElement===input)input.blur();}
-  function refresh(){
+  let queued=0,revealNext=false;
+  function schedule(reveal=true){revealNext ||= reveal;if(!queued){queued=1;queueMicrotask(()=>{queued=0;const r=revealNext;revealNext=false;refresh(r);});}}
+  // Keep the caret on screen while typing, above the iPad keyboard.
+  function reveal(line){
+    const scroll=document.getElementById('paperScroll'),box=scroll.getBoundingClientRect(),view=root.visualViewport,bottom=Math.min(box.bottom,view?view.offsetTop+view.height:box.bottom)-24,top=box.top+24,r=line.getBoundingClientRect();
+    if(r.bottom>bottom)scroll.scrollTop+=r.bottom-bottom;else if(r.top<top)scroll.scrollTop-=top-r.top;
+  }
+  function refresh(revealCaret=false){
     if(!target||document.activeElement!==input)return;
     const s=surface();if(!s||root.ElementEditor.enabled){input.blur();return;}
     if(!composing&&input.value!==s.text){const a=input.selectionStart,b=input.selectionEnd;input.value=s.text;input.setSelectionRange(Math.min(a,s.text.length),Math.min(b,s.text.length));}
     overlay?.remove();overlay=svg('svg',{viewBox:`0 0 ${s.pageWidth} ${s.pageHeight}`,class:'preview-text-overlay','aria-hidden':'true'});
     const list=rows(s.lines,s.text,s.size),position=caret(list,activeOffset(),preferred),a=input.selectionStart,b=input.selectionEnd;
     if(a!==b)for(const row of list){const left=Math.max(a,row.start),right=Math.min(b,row.end);if(left>=right)continue;const p=caret([row],left,row.i),q=caret([row],right,row.i);overlay.append(svg('rect',{x:s.x+p.x,y:s.y+row.top,width:Math.max(3,q.x-p.x),height:Math.max(s.size,row.bottom-row.top),class:'preview-text-selection'}));}
-    overlay.append(svg('line',{x1:s.x+position.x,x2:s.x+position.x,y1:s.y+position.y-s.size*1.6,y2:s.y+position.y+s.size*.25,class:'preview-text-caret',stroke:s.ink||'#0000FF','stroke-width':1.8}));s.page.append(overlay);
+    const line=svg('line',{x1:s.x+position.x,x2:s.x+position.x,y1:s.y+position.y-s.size*1.6,y2:s.y+position.y+s.size*.25,class:'preview-text-caret',stroke:s.ink||'#0000FF','stroke-width':1.8});
+    if(a!==b)line.setAttribute('opacity','0');overlay.append(line);s.page.append(overlay);if(revealCaret&&!drag)reveal(line);
     const ratio=s.page.getBoundingClientRect().width/s.pageWidth,pageRect=s.page.getBoundingClientRect(),scroll=document.getElementById('paperScroll'),scrollRect=scroll.getBoundingClientRect();
     input.style.left=pageRect.left-scrollRect.left+scroll.scrollLeft+(s.x+position.x)*ratio+'px';input.style.top=pageRect.top-scrollRect.top+scroll.scrollTop+(s.y+position.y-s.size)*ratio+'px';input.style.height=Math.max(18,s.size*ratio)+'px';input.style.fontSize=Math.max(16,s.size*ratio)+'px';
   }
@@ -65,28 +82,50 @@
     options.choose(next);target=next;const s=options.surface(target);if(!s)return;
     const rect=s.page.getBoundingClientRect(),ratio=s.pageWidth/rect.width,list=rows(s.lines,s.text,s.size),point=hit(list,(event.clientX-rect.left)*ratio-s.x,(event.clientY-rect.top)*ratio-s.y);preferred=point.row;
     if(input.value!==s.text)input.value=s.text;
-    const from=extend?(input.selectionDirection==='backward'?input.selectionEnd:input.selectionStart):point.offset;input.classList.add('preview-input-active');input.setAttribute('aria-label',s.label||'แก้ข้อความบนหน้ากระดาษ');input.focus({preventScroll:true});selectRange(from,point.offset);if(dragSelect){drag={pointer:event.pointerId,anchor:from};document.getElementById('pages').setPointerCapture(event.pointerId);}refresh();
+    const count=extend?1:tapCount(next.key,event.clientX,event.clientY),unit=count===2?wordAt(s.text,point.offset):count===3?lineAt(s.text,point.offset):null;
+    const from=extend?(input.selectionDirection==='backward'?input.selectionEnd:input.selectionStart):point.offset;input.classList.add('preview-input-active');input.setAttribute('aria-label',s.label||'แก้ข้อความบนหน้ากระดาษ');input.focus({preventScroll:true});
+    if(unit)selectRange(unit.start,unit.end);else selectRange(from,point.offset);
+    if(dragSelect){drag={pointer:event.pointerId,anchor:unit?unit.start:from,anchorEnd:unit?unit.end:from};document.getElementById('pages').setPointerCapture(event.pointerId);}refresh();
   }
   function selectRange(anchor,offset){input.setSelectionRange(Math.min(anchor,offset),Math.max(anchor,offset),offset<anchor?'backward':'forward');}
   function move(event){
     if(!drag||event.pointerId!==drag.pointer)return;const s=surface();if(!s)return;
     event.preventDefault();const rect=s.page.getBoundingClientRect(),ratio=s.pageWidth/rect.width,point=hit(rows(s.lines,s.text,s.size),(event.clientX-rect.left)*ratio-s.x,(event.clientY-rect.top)*ratio-s.y);
-    preferred=point.row;selectRange(drag.anchor,point.offset);refresh();
+    preferred=point.row;if(point.offset<drag.anchor)selectRange(drag.anchorEnd,point.offset);else selectRange(drag.anchor,Math.max(point.offset,drag.anchorEnd));refresh();
   }
-  function finish(event){if(!drag||event.pointerId!==drag.pointer)return;const pages=document.getElementById('pages');drag=null;if(pages.hasPointerCapture(event.pointerId))pages.releasePointerCapture(event.pointerId);}
+  // iPad: press and hold on the text being edited selects a word, then sliding the finger extends the selection.
+  let hold=null;
+  function holdStart(event){
+    suppressClick=false;
+    if(!target||document.activeElement!==input||event.pointerType!=='touch'||root.ElementEditor.enabled)return;
+    const next=options.resolve(event.target);if(!next||next.key!==target.key)return;
+    clearTimeout(hold?.timer);const h={pointer:event.pointerId,x:event.clientX,y:event.clientY,target:event.target};
+    h.timer=setTimeout(()=>{if(hold!==h)return;hold=null;touchTap=null;
+      const s=surface();if(!s)return;const rect=s.page.getBoundingClientRect(),ratio=s.pageWidth/rect.width,point=hit(rows(s.lines,s.text,s.size),(h.x-rect.left)*ratio-s.x,(h.y-rect.top)*ratio-s.y),w=wordAt(s.text,point.offset);
+      preferred=point.row;selectRange(w.start,w.end);drag={pointer:h.pointer,anchor:w.start,anchorEnd:w.end,touch:true};try{document.getElementById('pages').setPointerCapture(h.pointer);}catch{}refresh();
+    },450);hold=h;
+  }
+  function holdMove(event){if(hold&&event.pointerId===hold.pointer&&Math.hypot(event.clientX-hold.x,event.clientY-hold.y)>8){clearTimeout(hold.timer);hold=null;}}
+  function holdEnd(event){if(hold&&event.pointerId===hold.pointer){clearTimeout(hold.timer);hold=null;}if(drag?.touch&&event.pointerId===drag.pointer)suppressClick=true;}
+  let suppressClick=false;
+  function finish(event){if(!drag||event.pointerId!==drag.pointer)return;if(drag.touch)suppressClick=true;const pages=document.getElementById('pages');drag=null;if(pages.hasPointerCapture(event.pointerId))pages.releasePointerCapture(event.pointerId);}
   function init(opts){
     options=opts;input=document.createElement('textarea');input.className='preview-text-input';input.maxLength=10000;input.spellcheck=false;input.wrap='off';input.autocomplete='off';input.setAttribute('autocapitalize','off');input.setAttribute('aria-label','แก้ข้อความบนหน้ากระดาษ');input.tabIndex=-1;document.getElementById('paperScroll').append(input);
-    const pages=document.getElementById('pages');pages.addEventListener('pointerdown',start,true);pages.addEventListener('pointermove',move);pages.addEventListener('pointerup',finish);pages.addEventListener('pointercancel',finish);pages.addEventListener('pointercancel',()=>{touchTap=null;},true);
-    pages.addEventListener('click',event=>{if(touchTap&&!root.HandwritingHighlighter?.enabled&&!root.ElementEditor.enabled&&tap(event))return;if(target&&!event.target.closest('button,.element-overlay'))event.preventDefault();},true);
-    input.addEventListener('input',()=>{preferred=null;if(target)options.setText(target,input.value);refresh();});
-    input.addEventListener('select',refresh);input.addEventListener('keyup',refresh);input.addEventListener('compositionstart',()=>composing=true);input.addEventListener('compositionend',()=>{composing=false;refresh();});input.addEventListener('blur',close);
+    const pages=document.getElementById('pages');pages.addEventListener('pointerdown',holdStart,true);pages.addEventListener('pointermove',holdMove,true);pages.addEventListener('pointerup',holdEnd,true);pages.addEventListener('pointercancel',holdEnd,true);pages.addEventListener('pointerdown',start,true);
+    // While a held finger selects text, the page must not scroll under it.
+    pages.addEventListener('touchmove',event=>{if(drag?.touch&&event.cancelable)event.preventDefault();},{passive:false});pages.addEventListener('pointermove',move);pages.addEventListener('pointerup',finish);pages.addEventListener('pointercancel',finish);pages.addEventListener('pointercancel',()=>{touchTap=null;},true);
+    pages.addEventListener('click',event=>{if(suppressClick){suppressClick=false;touchTap=null;event.preventDefault();event.stopPropagation();return;}if(touchTap&&!root.HandwritingHighlighter?.enabled&&!root.ElementEditor.enabled&&tap(event))return;if(target&&!event.target.closest('button,.element-overlay'))event.preventDefault();},true);
+    input.addEventListener('input',()=>{preferred=null;if(target)options.setText(target,input.value);refresh(true);});
+    const follow=()=>{if(document.activeElement===input&&target)schedule(!drag);};
+    input.addEventListener('select',follow);input.addEventListener('keyup',follow);input.addEventListener('keydown',()=>setTimeout(follow),true);input.addEventListener('selectionchange',follow);document.addEventListener?.('selectionchange',follow);
+    input.addEventListener('compositionstart',()=>composing=true);input.addEventListener('compositionend',()=>{composing=false;refresh(true);});input.addEventListener('blur',close);
     input.addEventListener('keydown',event=>{
       event.stopPropagation();if(event.key==='Escape'){event.preventDefault();input.blur();return;}if(composing||event.ctrlKey||event.metaKey||!['ArrowUp','ArrowDown','Home','End'].includes(event.key))return;
       const s=surface();if(!s)return;const list=rows(s.lines,s.text,s.size),p=caret(list,activeOffset(),preferred),row=list[p.row];let point;
       if(event.key==='Home'||event.key==='End')point={offset:event.key==='Home'?row.start:row.end,row:p.row};else {const next=list[Math.max(0,Math.min(list.length-1,p.row+(event.key==='ArrowUp'?-1:1)))];point=hit([next],p.x,next.y);}
-      event.preventDefault();preferred=point.row;const from=event.shiftKey?(input.selectionDirection==='backward'?input.selectionEnd:input.selectionStart):point.offset;selectRange(from,point.offset);refresh();
+      event.preventDefault();preferred=point.row;const from=event.shiftKey?(input.selectionDirection==='backward'?input.selectionEnd:input.selectionStart):point.offset;selectRange(from,point.offset);refresh(true);
     });
-    window.addEventListener('resize',refresh);document.getElementById('paperScroll').addEventListener('scroll',refresh);window.visualViewport?.addEventListener('resize',refresh);
+    const plain=()=>refresh();window.addEventListener('resize',plain);document.getElementById('paperScroll').addEventListener('scroll',plain);window.visualViewport?.addEventListener('resize',()=>refresh(true));
   }
   const api={rows,hit,caret,init,refresh,close,cancelTouchTap(){touchTap=null;}};root.PreviewTextEditor=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
