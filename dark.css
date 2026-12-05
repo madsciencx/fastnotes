@@ -53,3 +53,14 @@ input[type=checkbox],input[type=radio],input[type=range],input[type=color]{backg
 .preview-footer button:not(.primary):not(:disabled),.quick-format button:not(.primary){background:var(--c-hover)!important;color:var(--c-text)!important;border-color:var(--c-line-2)!important}
 .preview-footer button:disabled{background:transparent!important;color:var(--c-text-3)!important}
 .preview-footer #quickDelete,.quick-format .danger{color:var(--c-danger)!important}
+/* Google Classroom dialog */
+#classroomDialog .cr-item{background:var(--c-card)!important;border-color:var(--c-line-2)!important}
+#classroomDialog .cr-item-title{color:var(--c-text)!important}
+#classroomDialog .cr-course,#classroomDialog .cr-nofile,#classroomDialog .cr-group{color:var(--c-text-3)!important}
+#classroomDialog .cr-due{color:var(--c-text-2)!important}#classroomDialog .cr-due.late{color:var(--c-danger)!important}
+#classroomDialog .cr-file{background:#2c313c!important;border-color:var(--c-line-2)!important;color:var(--c-text)!important}
+#classroomDialog .cr-file:hover:not(:disabled){background:var(--c-accent-soft)!important;color:var(--c-accent)!important}
+#classroomDialog .cr-filters button{background:var(--c-hover)!important;border-color:var(--c-line-2)!important;color:var(--c-text-2)!important}
+#classroomDialog .cr-filters button[aria-pressed=true]{background:var(--c-accent-soft)!important;color:var(--c-accent)!important;border-color:var(--c-accent)!important}
+.cr-head h2 svg{stroke:#4ade80}
+.identity-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}

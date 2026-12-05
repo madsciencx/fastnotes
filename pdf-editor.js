@@ -109,11 +109,27 @@
     $('fillIdentity').textContent='กรอกชื่อ–สกุล ห้อง เลขที่';$('fillIdentity').removeAttribute('aria-busy');$('identityStatus').textContent='';
     clearBoxHistory();emit(true,true);options.toast('ล้างลายมือ ไฮไลต์ และกล่องคำตอบแล้ว');
   }
+  // Room and number as two new boxes beside the selected box (or at the top of the page), one undo step.
+  function fillRoomNumber(){
+    if(!active||!glyphs()||loading)return;
+    const profile=studentProfile(),parts=[['room',profile.room],['number',profile.number]].filter(p=>p[1]);
+    if(!parts.length){$('identityStatus').textContent='ใส่ห้องและเลขที่ในตั้งค่า (ฟันเฟือง) ก่อน';options.toast($('identityStatus').textContent);root.GoodNotesUI?.openAISettings?.();$('student-room').focus();return;}
+    const from=selected(),pageIndex=from?from.page:currentPage,page=pages[pageIndex];if(!page)return;
+    rememberBoxes();let x=from?from.x+from.w+12:56,y=from?from.y:100,last=null;
+    for(const [kind,text] of parts){
+      const width=Math.max(70,Array.from(text).length*22+40);
+      if(x+width>page.width-12){x=from?from.x:56;y+=from?from.h+8:60;}
+      const box=M.clampBox({id:'box'+(++serial),page:pageIndex,x,y,w:width,h:Math.max(60,from?.h||60),text,offsets:{},config:{...(from?.config||newConfig())}},page);
+      fit(box);boxes.push(box);last=box;x=box.x+box.w+12;
+    }
+    selectedId=last.id;selectPage(pageIndex);renderBoxes();emit(true);
+    $('identityStatus').textContent='สร้างกล่องห้องและเลขที่แล้ว ลากไปวางตรงช่องได้';options.toast($('identityStatus').textContent);
+  }
   async function fillIdentity(){
     if(!active||!pdf||loading||!glyphs())return;
     if(scan){if(scan.identity){scan.cancelled=true;scan.task?.cancel();}else options.toast('รอค้นหาเส้นคำตอบเสร็จ หรือกดหยุดค้นหาก่อน');return;}
     const profile=studentProfile();
-    if(!PROFILE_FIELDS.some(k=>profile[k])){$('studentProfile').open=true;$('identityStatus').textContent='กรอกชื่อ นามสกุล ห้อง เลขที่ ในช่องด้านบนก่อน';options.toast($('identityStatus').textContent);$('student-givenName').focus();return;}
+    if(!PROFILE_FIELDS.some(k=>profile[k])){$('identityStatus').textContent='กรอกชื่อ นามสกุล ห้อง เลขที่ ในตั้งค่า (ฟันเฟือง) ก่อน';options.toast($('identityStatus').textContent);$('studentProfile').open=true;root.GoodNotesUI?.openAISettings?.();$('student-givenName').focus();return;}
     const box=selected();
     if(box){
       setAnswer(box.id,root.HandwritingIdentityFields.value({kind:'fullName'},profile));
@@ -169,7 +185,7 @@
   function restoreBoxes(from,to){
     if(!active||!from.length)return false;to.push(boxState());const state=JSON.parse(from.pop());
     boxes=state.boxes;selectedId=boxes.some(b=>b.id===state.selectedId)?state.selectedId:null;
-    for(const b of boxes)serial=Math.max(serial,Number(String(b.id).replace(/D/g,''))||0);
+    for(const b of boxes)serial=Math.max(serial,Number(String(b.id).replace(/\D/g,''))||0);
     renderBoxes();emit(true);root.GoodNotesUI?.sync?.();return true;
   }
   const undoBoxes=()=>restoreBoxes(boxUndo,boxRedo),redoBoxes=()=>restoreBoxes(boxRedo,boxUndo);
@@ -576,7 +592,7 @@
   }
   function init(opts){options=opts;
 
-    $('fillIdentity').addEventListener('click',fillIdentity);
+    $('fillIdentity').addEventListener('click',fillIdentity);$('fillRoomNumber').addEventListener('click',fillRoomNumber);
     const profile=studentProfile();for(const k of PROFILE_FIELDS){const field=$('student-'+k);field.value=profile[k];field.addEventListener('input',()=>{if(!saveStudentProfile())$('identityStatus').textContent='เก็บข้อมูลในเบราว์เซอร์นี้ไม่ได้ ใช้ได้เฉพาะหน้านี้';});}
     if(!PROFILE_FIELDS.some(k=>profile[k]))$('studentProfile').open=true;
     $('clearPdf').addEventListener('click',()=>clearDocument());$('cancelClearPdf').addEventListener('click',()=>$('clearPdfDialog').close());$('confirmClearPdf').addEventListener('click',()=>{$('clearPdfDialog').close();clearDocument(true);});
