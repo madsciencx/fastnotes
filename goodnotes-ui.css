@@ -362,3 +362,12 @@ dialog select,dialog input[type=text],dialog input[type=url],dialog input[type=p
 .page-thumb{gap:6px}
 .page-thumb-number{font-size:13px;min-height:28px;padding:2px 10px}
 @media(max-width:760px){.page-overview{left:8px;right:8px;bottom:var(--overview-bottom,8px);width:auto}.page-grid{grid-template-columns:repeat(3,1fr)}}
+.openrouter-box{display:grid;gap:8px;padding:12px;margin-bottom:14px;border:1px solid var(--c-line-2,#dfe3ea);border-radius:12px;background:#f7f8ff}
+.openrouter-box .section-heading,.openrouter-box .document-note{margin:0}
+.openrouter-key{display:flex;gap:6px}.openrouter-key input{flex:1;min-width:0;padding:8px 10px;font:inherit}.openrouter-key .button{padding:6px 10px}
+.openrouter-box select{width:100%;padding:8px}
+.openrouter-key input{border:1px solid var(--c-line-2,#d6dae2);border-radius:10px;background:#fff;color:var(--c-text,#111)}
+.openrouter-box{grid-template-columns:minmax(0,1fr);min-width:0}
+.openrouter-key{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:stretch}
+.sidebar .openrouter-key .button{width:auto;min-width:0;margin:0;white-space:nowrap}
+.openrouter-box select{min-width:0;max-width:100%}
