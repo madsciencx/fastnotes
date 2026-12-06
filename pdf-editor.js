@@ -366,6 +366,8 @@
           // (name/date blanks, divider lines), not answers; the name button handles those.
           if(nativeContext?.headings?.length>=2){const first=Math.min(...nativeContext.headings.map(h=>h.y));for(let i=answerBlocks.length-1;i>=0;i--)if(answerBlocks[i].kind!=='table'&&answerBlocks[i].y<first-4)answerBlocks.splice(i,1);}
           if(nativeContext?.headings?.length)answerBlocks.push(...root.HandwritingQuestions.blankRegions(nativeContext.headings,answerBlocks,image,ratio,nativeContext.printed));
+          // Multiple-choice questions get one small box that becomes an X on the chosen option.
+          for(const c of nativeContext?.choices||[])if(!answerBlocks.some(b=>b.y<c.y+c.h&&b.y+(b.h||0)>c.question.y))answerBlocks.push(c);
           detected+=answerBlocks.length;
           info.answerDiagnostics={page:info.index+1,strategy:nativeContext?'native-text':info.scanStrategy||'cached-markers',lines,markers,tables:tableDiagnostics,regions:answerBlocks.map(b=>({number:b.number,group:b.group,x:b.x,y:b.y,w:b.w,rows:b.lines.length,...(b.kind==='table'?{kind:'table',row:b.row,column:b.column}:{})}))};
           for(const line of answerBlocks){
@@ -373,6 +375,10 @@
             if(dismissedAnswerKeys.has(key)||[...boxes,...found].some(b=>b.page===info.index&&(b.answerLine?.key===key||root.HandwritingQuestions.coveredField(line,b))))continue;
             if(line.kind==='blank'){
               const box=M.clampBox({id:'box'+(++serial),page:info.index,x:line.x,y:line.y,w:line.w,h:line.h,contentPadding:4,text:'',questionNumber:line.number,questionGroup:'',questionLabel:'',config:{...cfg},offsets:{},answerLine:{...line,key,emptyHeight:line.h}},info);found.push(box);continue;
+            }
+            if(line.kind==='choice'){
+              const o=line.options[0],size=Math.max(6,o.h*.75),s=Math.ceil(size*1.75)+2;
+              const box=M.clampBox({id:'box'+(++serial),page:info.index,x:Math.max(0,o.x-s-2),y:o.y+o.h/2-s/2,w:s,h:s,contentPadding:0,text:'',questionNumber:line.number,questionGroup:'',questionLabel:'',config:{...cfg,size},offsets:{},answerLine:{...line,key,emptyHeight:s}},info);found.push(box);continue;
             }
             if(line.kind==='table'){
               const box=M.clampBox({id:'box'+(++serial),page:info.index,x:line.x+4,y:line.y+4,w:line.w-8,h:line.h-8,contentPadding:4,text:'',questionNumber:line.number,questionGroup:'',questionLabel:'',config:{...cfg},offsets:{},answerLine:{...line,key,emptyHeight:line.h-8}},info);found.push(box);continue;
@@ -402,9 +408,22 @@
       else if(scan===job)status.textContent='หยุดค้นหาแล้ว';
     }finally{if(job.ocr)await job.ocr.terminate();if(scan===job){scan=null;button.textContent='⌕ ค้นหาเส้นคำตอบ';button.removeAttribute('aria-busy');}}
   }
+  // Multiple choice: a letter (ก ข ค ง, a–d, 1–4) or the option text moves the box onto that
+  // option label and writes an X there. Anything else is kept as typed.
+  function choiceAnswer(box,text){
+    const line=box?.answerLine;if(line?.kind!=='choice'||typeof text!=='string')return text;
+    const t=text.trim().replace(/^(?:ตอบ|คำตอบ|answer)\s*[:：]?\s*/iu,'').replace(/^ข้อ\s*/u,''),s=line.emptyHeight;
+    if(!t){const o=line.options[0];box.x=Math.max(0,o.x-s-2);box.y=o.y+o.h/2-s/2;return '';}
+    if(/^[xX×✗✕]$/u.test(t))return 'X';
+    const m=t.match(/^[(（]?\s*([กขคงจ]|[a-eA-E]|[1-5])(?=\s*[.)）]|\s|$)/u);
+    let index=m?('กขคงจ'.includes(m[1])?'กขคงจ'.indexOf(m[1]):/\d/.test(m[1])?Number(m[1])-1:'abcde'.indexOf(m[1].toLowerCase())):-1;
+    if(!(index>=0&&index<line.options.length))index=line.options.findIndex(o=>o.text&&o.text.length>2&&t.includes(o.text));
+    const o=line.options[index];if(!o)return text;
+    const k=box.config?.size||o.h*.75;box.x=o.x+o.h*.3-k*.7;box.y=o.y+o.h*.62-k*.82;line.chosen=o.label;return 'X';
+  }
   function setAnswer(id,text){
     const box=boxes.find(b=>b.id===id);if(!box||typeof text!=='string'||text.length>10000)return;
-    if(root.HandwritingElements.reconcile(box,text))root.ElementEditor.changed(box);fit(box);selectedId=id;selectPage(box.page);renderBoxes();emit(true);
+    text=choiceAnswer(box,text);if(root.HandwritingElements.reconcile(box,text))root.ElementEditor.changed(box);fit(box);selectedId=id;selectPage(box.page);renderBoxes();emit(true);
   }
   function numberAnswer(id,value){
     const box=boxes.find(b=>b.id===id),number=root.HandwritingQuestions.digits(value).trim();
@@ -415,12 +434,13 @@
   function importAnswers(changes){
     for(const change of changes){const box=boxes.find(b=>b.id===change.id);if(!box||typeof change.text!=='string'||change.text.length>10000)throw Error('คำตอบไม่ถูกต้อง');}
     if(changes.length)rememberBoxes();
-    for(const change of changes){const box=boxes.find(b=>b.id===change.id);if(root.HandwritingElements.reconcile(box,change.text))root.ElementEditor.changed(box);fit(box);}
+    for(const change of changes){const box=boxes.find(b=>b.id===change.id);if(root.HandwritingElements.reconcile(box,choiceAnswer(box,change.text)))root.ElementEditor.changed(box);fit(box);}
     renderBoxes();emit(true);
   }
   function originalFile(){return sourceBytes?{bytes:sourceBytes.slice(),filename,type:sourceType,revision:documentRevision}:null;}
   function documentFile(){return original?{bytes:original.slice(),filename:filename.replace(/\.[^.]+$/,'')+'.pdf',type:'application/pdf',revision:documentRevision}:null;}
   function fit(box){
+    if(box.answerLine?.kind==='choice'){box.h=box.w=box.answerLine.emptyHeight;return;}
     if(box.answerLine?.kind==='table'){box.h=box.answerLine.emptyHeight;return;}
     if(box.answerLine&&!box.text.trim()){
       const baseline=box.y+box.firstBaseline;
@@ -434,7 +454,7 @@
     const answerHeight=box.answerLine?.span?box.firstBaseline+box.answerLine.span+4:16;
     box.h=Math.min(pages[box.page].height-box.y,Math.max(box.answerLine?answerHeight:40,layout.needed));
   }
-  function syncSelected(text,cfg,guides){const box=selected();if(box){const changed=box.text!==text,styleChanged=JSON.stringify(box.config)!==JSON.stringify(cfg);if(root.HandwritingElements.reconcile(box,text))root.ElementEditor.changed(box);box.config={...cfg};if(changed||Number.isFinite(box.firstBaseline)&&styleChanged)fit(box);}renderBoxes(guides);return boxes.flatMap(b=>getLayout(b).unsupported);}
+  function syncSelected(text,cfg,guides){const box=selected();if(box){text=choiceAnswer(box,text);const changed=box.text!==text,styleChanged=JSON.stringify(box.config)!==JSON.stringify(cfg);if(root.HandwritingElements.reconcile(box,text))root.ElementEditor.changed(box);box.config={...cfg};if(changed||Number.isFinite(box.firstBaseline)&&styleChanged)fit(box);}renderBoxes(guides);return boxes.flatMap(b=>getLayout(b).unsupported);}
   function setGeometry(values){const box=selected();if(!box)return;Object.assign(box,M.clampBox({...box,...values},pages[box.page]));renderBoxes();emit();}
   function removeSelected(){const box=selected();if(!box)return;rememberBoxes();if(box.answerLine?.key){dismissedAnswerKeys.add(box.answerLine.key);sequenceAfterDelete=true;}boxes=boxes.filter(b=>b.id!==box.id);root.HandwritingQuestions.renumberFields(boxes,{forceSequence:sequenceAfterDelete});selectedId=boxes.at(-1)?.id||null;renderBoxes();emit(true);}
   // Ctrl+C / Ctrl+V for whole text boxes. Pasted copies land on the current page, stepping down-right each time.

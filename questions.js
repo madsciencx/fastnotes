@@ -49,6 +49,27 @@
     const headingPattern=/^(?:หวขอ\s*(?:ท)?|ขอ\s*ท|คำถาม\s*(?:ขอ)?\s*(?:ท)?|โจทย\s*(?:ขอ)?\s*(?:ท)?|Question|Q\.)\s*([0-9๐-๙]{1,3})(?![0-9๐-๙])/iu;
     const headingKey=s=>s.replace(/(?<=[ก-ฮ])[^\s฀-๿](?=[ก-๎])/gu,'').replace(/[ัิ-ฺ็-๎]/gu,'');
     const headings=rows.filter(r=>!forms.includes(r)).map(r=>{const m=headingKey(r.text).match(headingPattern);return m&&Number(digits(m[1]))>0?{number:String(Number(digits(m[1]))),x:r.x,y:r.y,h:r.h,baseline:r.baseline}:null;}).filter(Boolean);
+    // Multiple choice: option labels "ก." "ข." "ค." "ง." (or a) b) c) d)) in order under a
+    // numbered question. The answer is an X placed on the chosen label.
+    const choiceLabel=/^[(（]?\s*([กขคงจ]|[a-eA-E])\s*[.)）](?![0-9])/u,choiceParts=new Set(),choices=[];
+    {const opts=[];
+      for(const row of rows)for(const [i,p]of row.parts.entries()){const m=p.text.match(choiceLabel);if(!m)continue;const prev=row.parts[i-1];if(prev&&p.x-prev.x-prev.w<Math.max(12,row.h*.8))continue;
+        const rest=p.text.slice(m[0].length).trim(),index='กขคงจ'.includes(m[1])?'กขคงจ'.indexOf(m[1]):'abcde'.indexOf(m[1].toLowerCase());
+        opts.push({part:p,label:m[1],index,x:p.x,y:p.y,h:p.h,baseline:p.baseline,w:rest?Math.min(p.w,p.h*1.1):p.w,text:(rest||row.parts[i+1]?.text||'').slice(0,80)});}
+      opts.sort((a,b)=>a.baseline-b.baseline||a.x-b.x);let group=null;const groups=[];
+      for(const o of opts){
+        if(o.index===0){group={options:[o]};groups.push(group);continue;}
+        const last=group?.options.at(-1);
+        if(last&&o.index===group.options.length&&o.baseline-last.baseline<60&&(/[a-e]/i.test(o.label)===/[a-e]/i.test(last.label)))group.options.push(o);else group=null;
+      }
+      for(const g of groups){if(g.options.length<3)continue;const first=g.options[0];
+        const head=rows.filter(r=>r.baseline<first.baseline-2&&first.baseline-r.baseline<160&&r.x<=first.x+4&&/^[0-9๐-๙]{1,3}\s*[.)]/.test(r.text)).sort((a,b)=>b.baseline-a.baseline)[0];
+        if(!head||rows.some(r=>r.baseline>head.baseline&&r.baseline<first.baseline&&choices.some(c=>c.options.some(o=>Math.abs(o.baseline-r.baseline)<1))))continue;
+        const number=String(Number(digits(head.text.match(/^([0-9๐-๙]{1,3})/)[1])));if(number==='0')continue;
+        for(const o of g.options)choiceParts.add(o.part);
+        const options=g.options.map(({part,index,baseline,...o})=>o),x=Math.min(...options.map(o=>o.x)),y=Math.min(...options.map(o=>o.y)),bottom=Math.max(...g.options.map(o=>o.baseline));
+        choices.push({kind:'choice',number,x,y,w:Math.max(...g.options.map(o=>o.part.x+o.part.w))-x,h:bottom-y,lines:[],options,question:{x:head.x,y:head.y},questionKey:`choice:${number}:${Math.round(y)}`});}
+    }
     const blankText=s=>/^(?:[._…\-–—]\s*){2,}$/.test(s);
     const hasBlanks=s=>/[._]\s*[._]\s*[._]\s*[._]|…\s*…/.test(s);
     const printedParts=parts.filter(p=>!blankText(p.text)&&!hasBlanks(p.text));
@@ -142,7 +163,7 @@
       for(const [i,p]of row.parts.entries())if(p.h>=row.h*.72&&(i===0||p.x-row.parts[i-1].x-row.parts[i-1].w>Math.max(24,row.h*1.5))&&/^[0-9๐-๙]{1,3}$/.test(p.text)&&/^[.)、:](?![0-9๐-๙])/.test(row.parts[i+1]?.text||'')&&row.parts[i+1].x-p.x-p.w<6&&!n.some(m=>Math.abs(m.x-p.x)<1))n.push({number:marker(p.text),x:p.x,y:p.y,h:p.h});
       // Numeric superscripts and formula subscripts cannot start questions.
       for(const m of n)if(!candidates.some(a=>a.kind==='number'&&Math.abs(a.x-m.x)<Math.max(12,m.h*.7)&&Math.abs(a.y-m.y)<8))candidates.push({...m,section,kind:'number'});
-      const letters=row.parts.filter((p,i)=>(/^[A-Za-z][.)]/u.test(p.text)||/^[A-Za-zก-ฮ]\s*(?:คือ|=)/u.test(p.text)||/^[A-Za-zก-ฮ]$/u.test(p.text)&&/^(?:คือ|=)/u.test(row.parts[i+1]?.text||''))&&(i===0||blankText(row.parts[i-1].text)||p.x-row.parts[i-1].x-row.parts[i-1].w>Math.max(24,row.h*1.5)));
+      const letters=row.parts.filter((p,i)=>!choiceParts.has(p)&&(/^[A-Za-z][.)]/u.test(p.text)||/^[A-Za-zก-ฮ]\s*(?:คือ|=)/u.test(p.text)||/^[A-Za-zก-ฮ]$/u.test(p.text)&&/^(?:คือ|=)/u.test(row.parts[i+1]?.text||''))&&(i===0||blankText(row.parts[i-1].text)||p.x-row.parts[i-1].x-row.parts[i-1].w>Math.max(24,row.h*1.5)));
       for(const p of letters){const label=p.text.match(/^([A-Za-zก-ฮ])/u)[1];candidates.push({x:p.x,y:p.y,h:p.h,number:String(/[A-Za-z]/.test(label)?label.toUpperCase().charCodeAt(0)-64:label.charCodeAt(0)-0xe00),label,section,kind:'letter'});}
       if(n.length||letters.length)continue;
       const leading=row.parts.filter((p,i)=>blankText(p.text)&&row.parts[i+1]&&/^[-•●▪‣]/u.test(row.parts[i+1].text)&&row.parts[i+1].x-p.x-p.w<24);
@@ -168,7 +189,7 @@
     const numbered=new Set(candidates.filter(m=>m.kind==='number').map(m=>m.section)),counts=new Map();
     const kept=confirmedMarkers(candidates).filter(m=>m.kind!=='automatic'||!numbered.has(m.section));
     for(const m of kept.filter(m=>m.kind!=='number').sort((a,b)=>a.y-b.y||a.x-b.x)){const next=(counts.get(m.section)||0)+1;counts.set(m.section,next);m.number=String(next);}
-    return {markers:kept,lines:usable.filter((l,i)=>!usable.slice(0,i).some(a=>Math.abs(l.y-a.y)<3&&Math.min(l.x+l.w,a.x+a.w)-Math.max(l.x,a.x)>Math.min(l.w,a.w)*.8)).map(l=>({...l,...(matchesHint(l)?{nativeBlank:true}:{})})),headings,headers:headers.map(r=>({x:r.x,y:r.y,baseline:r.baseline})),printed:printedParts.map(p=>({x:p.x,y:p.y,w:p.w,h:p.h,baseline:p.baseline})),forms:forms.map(r=>({x:r.x,y:r.y,baseline:r.baseline,h:r.h,w:Math.max(...r.parts.map(p=>p.x+p.w))-r.x}))};
+    return {markers:kept,lines:usable.filter((l,i)=>!usable.slice(0,i).some(a=>Math.abs(l.y-a.y)<3&&Math.min(l.x+l.w,a.x+a.w)-Math.max(l.x,a.x)>Math.min(l.w,a.w)*.8)).map(l=>({...l,...(matchesHint(l)?{nativeBlank:true}:{})})),headings,choices,headers:headers.map(r=>({x:r.x,y:r.y,baseline:r.baseline})),printed:printedParts.map(p=>({x:p.x,y:p.y,w:p.w,h:p.h,baseline:p.baseline})),forms:forms.map(r=>({x:r.x,y:r.y,baseline:r.baseline,h:r.h,w:Math.max(...r.parts.map(p=>p.x+p.w))-r.x}))};
   }
   function badges(image,scale=1){
     const w=Math.floor(image.width/scale),h=Math.floor(image.height/scale),mask=new Uint8Array(w*h),queue=new Int32Array(w*h),out=[];
