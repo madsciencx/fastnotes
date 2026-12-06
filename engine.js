@@ -67,9 +67,24 @@
       out.push({raw,start,end:position,newline:raw==='\n',space:/^[\s\u200b]+$/u.test(raw)&&raw!=='\n'});
     }return out;
   }
+  // Each character deals its variants like a shuffled deck within one layout: every shape
+  // is used once before any repeats, so the same letter close together never looks the same.
+  // A new round is reshuffled and never starts with the shape that ended the previous round.
+  // The shuffle is seeded, so the same text and seed always give the same shapes.
+  let DECKS=null;
+  function deal(char,count,seed){
+    let d=DECKS.get(char);if(!d){d={order:[],at:0,round:0,last:-1};DECKS.set(char,d);}
+    if(d.at>=d.order.length){
+      const order=[...Array(count).keys()],key=seed+char.codePointAt(0)*7919+d.round*104729;
+      for(let i=count-1;i>0;i--){const j=Math.floor(hash(key,i)*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+      if(count>1&&order[0]===d.last){const j=1+Math.floor(hash(key,count+3)*(count-1));[order[0],order[j]]=[order[j],order[0]];}
+      d.order=order;d.at=0;d.round++;
+    }
+    return d.last=d.order[d.at++];
+  }
   function pick(char,index,cfg,data){
     const variants=data.glyphs[char];if(!variants?.length)return SCIENCE?.glyph(char)||null;
-    const n=cfg.variation===0?0:Math.floor(hash(cfg.seed+char.codePointAt(0),index)*variants.length),g=variants[n];
+    const n=cfg.variation===0?0:DECKS&&variants.length>1?deal(char,variants.length,cfg.seed|0):Math.floor(hash(cfg.seed+char.codePointAt(0),index)*variants.length),g=variants[n];
     if(char!=='!')return g;
     if(!EXCLAMATIONS.has(g)){const factor=20/g.h;EXCLAMATIONS.set(g,{...g,w:g.w*factor,h:20,bodyBaseline:20,paths:g.paths.map(path=>path.replace(/-?\d+(?:\.\d+)?/g,v=>String(Number(v)*factor)))});}
     return EXCLAMATIONS.get(g);
@@ -453,6 +468,9 @@
     return cfg.size*(cfg.trend/100)*.34*(wave+wave2+tilt*t);
   }
   function layout(text,config,data,offsets={}){
+    const outer=DECKS;DECKS=new Map();try{return layoutText(text,config,data,offsets);}finally{DECKS=outer;}
+  }
+  function layoutText(text,config,data,offsets={}){
     const cfg={...DEFAULTS,...config};const normalized=text.replace(/\r\n?/g,'\n');
     let precedingBodyTop=-data.bodyHeight;
     const rawTokens=SCIENCE.classify(tokenize(normalized)),runs=[];

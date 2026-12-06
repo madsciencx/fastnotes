@@ -25,7 +25,8 @@
     else if(style==='dots'){ctx.fillStyle='#dce3ef';for(let x=12;x<width;x+=24)for(let y=12;y<height;y+=24){ctx.beginPath();ctx.arc(x,y,.8,0,Math.PI*2);ctx.fill();}}
     ctx.restore();
   }
-  const glyphs=()=>options.getData();
+  // Hand-drawn X marks (choice-marks.js) become the variants of ✗ used for multiple-choice answers.
+  const glyphs=()=>{const d=options.getData();if(d?.glyphs&&root.HandwritingChoiceMarks&&!d.glyphs['✗'])d.glyphs['✗']=root.HandwritingChoiceMarks;return d;};
   const boxNodes=new Map();
   const getLayout=(box,guides=false)=>M.cachedBlock(box,glyphs(),guides);
   // One pdf.js worker is started ahead of time and shared by every document, so
@@ -378,7 +379,7 @@
             }
             if(line.kind==='choice'){
               const o=line.options[0],size=Math.max(6,o.h*.75),s=Math.ceil(size*1.75)+2;
-              const box=M.clampBox({id:'box'+(++serial),page:info.index,x:Math.max(0,o.x-s-2),y:o.y+o.h/2-s/2,w:s,h:s,contentPadding:0,text:'',questionNumber:line.number,questionGroup:'',questionLabel:'',config:{...cfg,size},offsets:{},answerLine:{...line,key,emptyHeight:s}},info);found.push(box);continue;
+              const box=M.clampBox({id:'box'+(++serial),page:info.index,x:Math.max(0,o.x-s-2),y:o.y+o.h/2-s/2,w:s,h:s,contentPadding:0,text:'',questionNumber:line.number,questionGroup:'',questionLabel:'',config:{...cfg,size,variation:cfg.variation||65},offsets:{},answerLine:{...line,key,emptyHeight:s}},info);found.push(box);continue;
             }
             if(line.kind==='table'){
               const box=M.clampBox({id:'box'+(++serial),page:info.index,x:line.x+4,y:line.y+4,w:line.w-8,h:line.h-8,contentPadding:4,text:'',questionNumber:line.number,questionGroup:'',questionLabel:'',config:{...cfg},offsets:{},answerLine:{...line,key,emptyHeight:line.h-8}},info);found.push(box);continue;
@@ -414,12 +415,12 @@
     const line=box?.answerLine;if(line?.kind!=='choice'||typeof text!=='string')return text;
     const t=text.trim().replace(/^(?:ตอบ|คำตอบ|answer)\s*[:：]?\s*/iu,'').replace(/^ข้อ\s*/u,''),s=line.emptyHeight;
     if(!t){const o=line.options[0];box.x=Math.max(0,o.x-s-2);box.y=o.y+o.h/2-s/2;return '';}
-    if(/^[xX×✗✕]$/u.test(t))return 'X';
+    if(/^[xX×✗✕]$/u.test(t))return '✗';
     const m=t.match(/^[(（]?\s*([กขคงจ]|[a-eA-E]|[1-5])(?=\s*[.)）]|\s|$)/u);
     let index=m?('กขคงจ'.includes(m[1])?'กขคงจ'.indexOf(m[1]):/\d/.test(m[1])?Number(m[1])-1:'abcde'.indexOf(m[1].toLowerCase())):-1;
     if(!(index>=0&&index<line.options.length))index=line.options.findIndex(o=>o.text&&o.text.length>2&&t.includes(o.text));
     const o=line.options[index];if(!o)return text;
-    const k=box.config?.size||o.h*.75;box.x=o.x+o.h*.3-k*.7;box.y=o.y+o.h*.62-k*.82;line.chosen=o.label;return 'X';
+    const k=box.config?.size||o.h*.75;box.x=o.x+o.h*.3-k*.59;box.y=o.y+o.h*.62-k*.44;line.chosen=o.label;box.config={...box.config,seed:Math.floor(Math.random()*1e8)};return '✗';
   }
   function setAnswer(id,text){
     const box=boxes.find(b=>b.id===id);if(!box||typeof text!=='string'||text.length>10000)return;
@@ -454,7 +455,7 @@
     const answerHeight=box.answerLine?.span?box.firstBaseline+box.answerLine.span+4:16;
     box.h=Math.min(pages[box.page].height-box.y,Math.max(box.answerLine?answerHeight:40,layout.needed));
   }
-  function syncSelected(text,cfg,guides){const box=selected();if(box){text=choiceAnswer(box,text);const changed=box.text!==text,styleChanged=JSON.stringify(box.config)!==JSON.stringify(cfg);if(root.HandwritingElements.reconcile(box,text))root.ElementEditor.changed(box);box.config={...cfg};if(changed||Number.isFinite(box.firstBaseline)&&styleChanged)fit(box);}renderBoxes(guides);return boxes.flatMap(b=>getLayout(b).unsupported);}
+  function syncSelected(text,cfg,guides){const box=selected();if(box){text=choiceAnswer(box,text);const changed=box.text!==text,styleChanged=JSON.stringify(box.config)!==JSON.stringify(cfg);if(root.HandwritingElements.reconcile(box,text))root.ElementEditor.changed(box);box.config=box.answerLine?.kind==='choice'?{...cfg,seed:box.config.seed,size:box.config.size}:{...cfg};if(changed||Number.isFinite(box.firstBaseline)&&styleChanged)fit(box);}renderBoxes(guides);return boxes.flatMap(b=>getLayout(b).unsupported);}
   function setGeometry(values){const box=selected();if(!box)return;Object.assign(box,M.clampBox({...box,...values},pages[box.page]));renderBoxes();emit();}
   function removeSelected(){const box=selected();if(!box)return;rememberBoxes();if(box.answerLine?.key){dismissedAnswerKeys.add(box.answerLine.key);sequenceAfterDelete=true;}boxes=boxes.filter(b=>b.id!==box.id);root.HandwritingQuestions.renumberFields(boxes,{forceSequence:sequenceAfterDelete});selectedId=boxes.at(-1)?.id||null;renderBoxes();emit(true);}
   // Ctrl+C / Ctrl+V for whole text boxes. Pasted copies land on the current page, stepping down-right each time.
