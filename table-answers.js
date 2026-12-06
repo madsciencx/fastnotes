@@ -4,11 +4,21 @@
     const k=Math.hypot(transform[0],transform[1]);
     return items.filter(p=>p.str?.trim()&&p.transform).map(p=>{const m=p.transform,x=transform[0]*m[4]+transform[2]*m[5]+transform[4],baseline=transform[1]*m[4]+transform[3]*m[5]+transform[5],h=Math.max(4,Math.hypot(transform[0]*m[0]+transform[2]*m[2],transform[1]*m[0]+transform[3]*m[2]));return {text:p.str.trim(),x,y:baseline-h,w:p.width*k,h,baseline};});
   }
-  function detect(image,{scale=1,printed=null,lines=[],forms=[],diagnostics=null}={}){
+  function detect(image,{scale=1,printed=null,lines=[],forms=[],images=[],diagnostics=null}={}){
     const {width,height,data}=image;if(!width||!height||!data||scale<=0)return [];
-    const mask=new Uint8Array(width*height);
-    for(let i=0;i<mask.length;i++){const p=i*4;mask[i]=data[p+3]>32&&.2126*data[p]+.7152*data[p+1]+.0722*data[p+2]<215?1:0;}
+    // Rule pixels: dark, or clearly darker than the pixels a few steps across the rule.
+    // Coloured cell fills (pale purple, pink, green) are not rules; on their own they used
+    // to merge with the grid lines into thick bands that were then discarded.
+    const lum=new Float32Array(width*height);
+    for(let i=0;i<lum.length;i++){const p=i*4;lum[i]=data[p+3]>32?.2126*data[p]+.7152*data[p+1]+.0722*data[p+2]:255;}
+    const d=Math.max(2,Math.round(3*scale)),across=(vertical)=>{const m=new Uint8Array(width*height);
+      for(let y=0;y<height;y++)for(let x=0;x<width;x++){const i=y*width+x,l=lum[i];if(l>=215)continue;if(l<110){m[i]=1;continue;}
+        const a=vertical?(x>=d?lum[i-d]:255):(y>=d?lum[i-d*width]:255),b=vertical?(x+d<width?lum[i+d]:255):(y+d<height?lum[i+d*width]:255);
+        if(Math.min(a,b)-l>30)m[i]=1;}
+      return m;};
+    const masks=[across(false),across(true)];
     function rules(vertical){
+      const mask=masks[vertical?1:0];
       const outer=vertical?width:height,inner=vertical?height:width,minimum=(vertical?22:65)*scale,bands=[];
       for(let a=0;a<outer;a++)for(let b=0;b<inner;){
         if(!mask[vertical?b*width+a:a*width+b]){b++;continue;}
@@ -21,6 +31,18 @@
       return bands.filter(b=>b.bottom-b.a<5*scale).map(b=>({at:(b.a+b.bottom)/2/scale,start:b.start/scale,end:b.end/scale}));
     }
     let horizontal=rules(false),vertical=rules(true);const cells=[];
+    if(diagnostics)diagnostics.raw={horizontal:[...horizontal],vertical:[...vertical]};
+    // Some tables leave one outer edge undrawn (no bottom border, or a pale coloured edge).
+    // When three or more rules stop at the same place without meeting a crossing rule,
+    // that shared end is the table's edge.
+    const implied=(along,across,end)=>{const loose=along.filter(r=>!across.some(c=>Math.abs(c.at-r[end])<3&&r.at>=c.start-3&&r.at<=c.end+3)),out=[];
+      for(const r of loose){if(out.some(o=>Math.abs(o.at-r[end])<3))continue;
+        // Only rules that the grid's own crossing lines reach belong to the table
+        // (a picture's border beside it may end at the same place).
+        const same=loose.filter(o=>Math.abs(o[end]-r[end])<3&&across.filter(c=>c.at<r[end]&&o.at>=c.start-3&&o.at<=c.end+3).length>=2);
+        if(same.length>=3)out.push({at:r[end],start:Math.min(...same.map(o=>o.at)),end:Math.max(...same.map(o=>o.at)),implied:true});}
+      return out;};
+    horizontal.push(...implied(vertical,horizontal,'end'));vertical.push(...implied(horizontal,vertical,'end'));
     // Watermark stems inside a grid are not column dividers. A divider must
     // terminate on horizontal rules at both ends; retain the same evidence
     // for horizontal borders to exclude decorative strokes.
@@ -44,8 +66,10 @@
     const adjoining=(a,b)=>(Math.abs(a.y+a.h-b.y)<3||Math.abs(b.y+b.h-a.y)<3)&&Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>10||(Math.abs(a.x+a.w-b.x)<3||Math.abs(b.x+b.w-a.x)<3)&&Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)>10;
     for(const c of cells)if(!c.table){const queue=[c];c.table=++group;for(let i=0;i<queue.length;i++)for(const other of cells)if(!other.table&&adjoining(queue[i],other)){other.table=group;queue.push(other);}}
     const words=c=>printed?.filter(p=>inside(p,c)&&p.text?.trim()&&!/^[\s._…\-–—]+$/.test(p.text))||[];
+    // A table drawn inside an embedded picture has no text layer: there, ink in the cell counts too.
+    const pictured=c=>images.some(a=>c.x>=a.x-4&&c.y>=a.y-4&&c.x+c.w<=a.x+a.w+4&&c.y+c.h<=a.y+a.h+4);
     const occupied=c=>{
-      if(printed)return words(c).length>0;
+      if(printed&&(words(c).length||!pictured(c)))return words(c).length>0;
       let ink=0,pixels=0;for(let y=Math.ceil((c.y+5)*scale);y<(c.y+c.h-5)*scale;y++)for(let x=Math.ceil((c.x+5)*scale);x<(c.x+c.w-5)*scale;x++){const p=(y*width+x)*4;pixels++;if(data[p+3]>32&&Math.max(data[p],data[p+1],data[p+2])<125)ink++;}
       return ink>Math.max(15*scale*scale,pixels*.008);
     };

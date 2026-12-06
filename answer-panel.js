@@ -3,7 +3,7 @@
   const $=id=>document.getElementById(id),Q=root.HandwritingQuestions;
   let options,originalUrl=null,pdfUrl=null,originalName='',lastPrompt='',setInput=null;const entries=new Map();
   function prompt(){
-    const boxes=root.PDFEditor.boxes.filter(b=>b.questionNumber).sort((a,b)=>a.page-b.page||Number(a.questionGroup||0)-Number(b.questionGroup||0)||Q.compareNumbers(a.questionNumber,b.questionNumber)).map(b=>({id:b.id,question:b.questionNumber,page:b.page+1,...(b.questionGroup?{group:b.questionGroup}:{}),...(b.questionLabel?{label:b.questionLabel}:{}),...(b.answerLine?.field||b.answerLine?.anchor?{at:[Math.round((b.answerLine.field||b.answerLine.anchor).x/7.94),Math.round((b.answerLine.field||b.answerLine.anchor).y/root.PDFEditor.pages[b.page].height*100)]}:{}),...(b.answerLine?.layout?{layout:b.answerLine.layout}:{}),...(b.answerLine?.kind==='choice'?{choices:b.answerLine.options.map(o=>`${o.label}. ${o.text}`)}:{}),...(b.answerLine?.cells?{cells:b.answerLine.cells.map(c=>({table:c.table,row:c.row,column:c.column,at:[Math.round(c.x/7.94),Math.round(c.y/root.PDFEditor.pages[b.page].height*100)]}))}:{})}));
+    const boxes=root.PDFEditor.boxes.filter(b=>b.questionNumber).sort((a,b)=>a.page-b.page||Number(a.questionGroup||0)-Number(b.questionGroup||0)||Q.compareNumbers(a.questionNumber,b.questionNumber)).map(b=>({id:b.id,question:b.questionNumber,page:b.page+1,...(b.questionGroup?{group:b.questionGroup}:{}),...(b.questionLabel?{label:b.questionLabel}:{}),...(b.answerLine?.field||b.answerLine?.anchor?{at:[Math.round((b.answerLine.field||b.answerLine.anchor).x/7.94),Math.round((b.answerLine.field||b.answerLine.anchor).y/root.PDFEditor.pages[b.page].height*100)]}:{}),...(b.answerLine?.layout?{layout:b.answerLine.layout}:{}),...(b.answerLine?.kind==='mark'?{truefalse:b.answerLine.statement||true}:{}),...(b.answerLine?.kind==='choice'?{choices:b.answerLine.options.map(o=>`${o.label}. ${o.text}`)}:{}),...(b.answerLine?.tableKey?{cell:{row:b.answerLine.row||'',column:b.answerLine.column||''}}:b.answerLine?.cells?{cells:b.answerLine.cells.map(c=>({table:c.table,row:c.row,column:c.column,at:[Math.round(c.x/7.94),Math.round(c.y/root.PDFEditor.pages[b.page].height*100)]}))}:{})}));
     const example={answers:[{...(boxes[0]||{id:'box1',question:'1',page:1}),answer:'คำตอบของข้อนี้'}]};
     return String.raw`อ่านโจทย์จากใบงานที่แนบ หากมีสไลด์ให้ใช้เนื้อหาจากสไลด์ประกอบการตอบ หากไม่มีสไลด์ให้ตอบตามโจทย์ด้วยความรู้ที่ถูกต้อง
 ตอบให้กระชับและครบประเด็น หนึ่งข้อหลักมีหนึ่ง answer รวมข้อย่อยทั้งหมดไว้ในคำตอบเดียว หากอ่านไม่ชัดให้ระบุว่าอ่านไม่ชัด
@@ -17,6 +17,8 @@
 question คือเลขข้อหลักของเว็บ ไม่สร้างเลขข้อย่อยเพิ่ม; label คือป้ายเดิมในใบงาน; at คือพิกัด [ซ้าย,บน] เป็นเปอร์เซ็นต์ ใช้จับคู่กับภาพ กรอบที่ไม่มีเลขเรียงจากซ้ายไปขวาและบนลงล่าง หากเลขซ้ำให้ยึด id และ group
 layout ช่วยบอกพื้นที่: list เป็นรายการแนวตั้ง, horizontal เป็นบล็อกแนวนอน, rows มีหลายแถวและหลายคอลัมน์, flow เป็นข้อความทั่วไป ให้ตรวจรูปแบบจริงจากภาพด้วย
 ถ้ามี cells ให้ตอบทุกเซลล์ในข้อหลักนั้น รวมเป็น answer เดียว เรียงแต่ละแถวจากซ้ายไปขวาคั่นด้วยช่องว่าง แล้วใช้ \n ระหว่างแถว ใช้หัว row และ column พร้อมตำแหน่ง at จับคู่กับใบงาน ไม่คัดลอกหัวตารางลงในคำตอบ
+ถ้ามี cell คือช่องเดียวในตาราง ให้ตอบเฉพาะช่องนั้นตามหัวแถว row และหัวคอลัมน์ column สั้นๆ พอดีช่อง ถ้า row หรือ column ว่าง (ตารางเป็นรูป) ให้ใช้ตำแหน่ง at ดูหัวแถวและหัวคอลัมน์ในไฟล์เอง
+ถ้ามี truefalse เป็นข้อถูกผิด (ข้อความของข้อนั้นอยู่ใน truefalse) ให้ answer เป็น ✓ ถ้าข้อความถูก หรือ ✗ ถ้าผิด เพียงตัวเดียว
 ถ้ามี choices เป็นข้อปรนัย ให้ answer เป็นตัวอักษรตัวเลือกที่ถูกเพียงตัวเดียว เช่น "ข" ไม่ต้องอธิบาย เว็บจะกากบาท X บนตัวเลือกนั้นเอง
 รายการช่องคำตอบ: ${JSON.stringify(boxes)}`;
   }
@@ -40,7 +42,7 @@ layout ช่วยบอกพื้นที่: list เป็นรายก
         const cell=document.createElement('p');cell.className='question-cell-label';node.append(row,cell,answer);entries.set(box.id,node);
       }
       const number=node.querySelector('.question-number'),answer=node.querySelector('.question-text');
-      const cell=node.querySelector('.question-cell-label');cell.hidden=box.answerLine?.kind!=='table';cell.textContent=cell.hidden?'':`ตาราง · รวม ${box.answerLine.cells?.length||1} ช่องในคำตอบข้อนี้`;
+      const cell=node.querySelector('.question-cell-label');cell.hidden=box.answerLine?.kind!=='table'&&box.answerLine?.kind!=='mark';cell.textContent=cell.hidden?'':box.answerLine.kind==='mark'?'ถูก/ผิด · พิมพ์ ✓ หรือ ✗ (ถูก/ผิด)':box.answerLine.tableKey?`ตาราง · ${[box.answerLine.row,box.answerLine.column].filter(Boolean).join(' / ')||'ช่องในตาราง'}`:`ตาราง · รวม ${box.answerLine.cells?.length||1} ช่องในคำตอบข้อนี้`;
       if(document.activeElement!==number)number.value=box.questionNumber||'';
       if(answer.value!==box.text)answer.value=box.text;
       answer.setAttribute('aria-label',box.questionNumber?`คำตอบข้อ ${box.questionNumber}${box.questionGroup?' กลุ่ม '+box.questionGroup:''} หน้า ${box.page+1}`:`คำตอบช่องที่ยังไม่ระบุเลขข้อ ${box.id}`);

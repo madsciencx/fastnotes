@@ -7,14 +7,21 @@
     if(!Number.isFinite(scale)||scale<=0)return [];
     if(!Number.isFinite(minimumWidth)||minimumWidth<20)return [];
     const minimum=minimumWidth*scale;
-    const ink=new Uint8Array(w*h),rules=new Uint8Array(w*h);
+    const ink=new Uint8Array(w*h),rules=new Uint8Array(w*h),tint=new Uint8Array(w*h),lum=new Float32Array(w*h);
     for(let i=0;i<ink.length;i++){
-      const p=i*4,r=data[p],g=data[p+1],b=data[p+2],l=.2126*r+.7152*g+.0722*b;
-      // Pale yellow/orange rules can be brighter than gray page decoration.
-      // Keep neutral pixels on the existing dark thresholds while including
-      // chromatic strokes, without admitting near-white paper as a rule.
-      const low=Math.min(r,g,b),colored=Math.max(r,g,b)-low>=40&&low<225&&l<248;
-      ink[i]=data[p+3]>32&&(l<185||colored)?1:0;rules[i]=data[p+3]>32&&(l<ruleThreshold||colored)?1:0;
+      const p=i*4,r=data[p],g=data[p+1],b=data[p+2],low=Math.min(r,g,b);lum[i]=.2126*r+.7152*g+.0722*b;
+      tint[i]=data[p+3]>32&&Math.max(r,g,b)-low>=40&&low<225&&lum[i]<248?1:0;
+    }
+    // Pale yellow/orange rules can be brighter than gray page decoration.
+    // Keep neutral pixels on the existing dark thresholds while including
+    // chromatic strokes, without admitting near-white paper as a rule. A
+    // coloured pixel counts only as part of a stroke: inside a coloured panel
+    // fill (coloured or dark on all four sides) it is background, not a rule or ink.
+    const d=Math.max(2,Math.round(4*scale)),filled=j=>tint[j]||lum[j]<185;
+    for(let i=0;i<ink.length;i++){
+      const y=(i/w)|0,x=i-y*w,l=lum[i],alpha=data[i*4+3]>32;
+      const colored=tint[i]&&!(y>=d&&filled(i-d*w)&&y+d<h&&filled(i+d*w)&&x>=d&&filled(i-d)&&x+d<w&&filled(i+d));
+      ink[i]=alpha&&(l<185||colored)?1:0;rules[i]=alpha&&(l<ruleThreshold||colored)?1:0;
     }
     const rows=[];
     function candidate(runs,y,split){
@@ -127,7 +134,10 @@
       // Rounded panels: the side rises a little way in from where the
       // straight bottom (or top) edge ends. A side is much taller than a
       // printed letter beside a short underline.
-      if(!b.dots&&!border)for(const edge of [b.x,b.x+b.w-1]){
+      // A rule just inside the panel, with the panel's own straight edge as a
+      // separate band right beside it, is a writing line, not that edge.
+      const insidePanel=!b.dots&&bands.some(c=>c!==b&&!c.dots&&c.bottom-c.y<=5*scale&&(c.y>b.bottom+2*scale&&c.y-b.bottom<=24*scale||c.bottom<b.y-2*scale&&b.y-c.bottom<=24*scale)&&c.x<=b.x+4*scale&&c.x+c.w>=b.x+b.w-4*scale&&c.w>b.w+8*scale);
+      if(!b.dots&&!border&&!insidePanel)for(const edge of [b.x,b.x+b.w-1]){
         for(let x=Math.max(0,Math.floor(edge-16*scale));x<=Math.min(w-1,Math.ceil(edge+16*scale))&&!border;x++){
           // Only a side that ends (bottom corner) or begins (top corner) at
           // this rule; a side running past a rule inside the panel is fine.
@@ -143,6 +153,16 @@
           }
         }
         if(border)break;
+      }
+      // The flat bottom (or top) of a circle or ellipse: past both ends the outline
+      // keeps rising (or falling) just above (below) the row, where a printed rule stops.
+      if(!border&&!b.dots&&b.w<160*scale){
+        const rises=(edge,step,up)=>{let hits=0;const n=Math.ceil(10*scale);
+          for(let k=1;k<=n;k++){const x=edge+step*k;if(x<0||x>=w)break;let any=false;
+            for(let r=1;r<=k+Math.ceil(scale)&&!any;r++){const y=up?b.y-r:b.bottom+r;if(y>=0&&y<h)any=!!ink[y*w+x];}
+            if(any)hits++;}
+          return hits>=n*.7;};
+        if(rises(b.x,-1,true)&&rises(b.x+b.w-1,1,true)||rises(b.x,-1,false)&&rises(b.x+b.w-1,1,false))border=true;
       }
       if(border)continue;
       const add=(x,end)=>{
@@ -210,6 +230,10 @@
     for(let y=top-px(5);y<top;y++)around+=rowInk(y);
     for(let y=bottom+1;y<=bottom+px(5);y++)around+=rowInk(y);
     if(around>inside*.1)return null;
+    // A curved outline (a circle's side) also runs on past the label's left edge,
+    // or slants off to the left just above or below it.
+    let beside=0;for(let y=top-px(5);y<=bottom+px(5);y++)for(let x=cx0-px(10);x<cx0;x++)beside+=dark(x,y);
+    if(beside>inside*.1)return null;
     return {x:cx0/scale,w:width,y:top/scale,h:height};
   }
   function group(lines,image,{scale=1,boundary=null,ragged=false,items=false}={}){
@@ -232,7 +256,11 @@
         const previous=block.lines.at(-1),gap=line.y-previous.y,left=Math.max(previous.x,line.x),right=Math.min(previous.x+previous.w,line.x+line.w);
         if(boundary&&boundary(previous,line))return false;
         if(items&&line.item)return false;
-        const sameEnd=ragged&&previous.owner&&previous.owner===line.owner&&Math.abs(previous.x+previous.w-line.x-line.w)<=16;
+        // Rules inside a circle (a Venn diagram) keep one end and shorten step by step
+        // at the other; once two rules set the spacing, follow that taper.
+        const taper=ragged&&block.lines.length>=2&&(Math.abs(previous.x+previous.w-line.x-line.w)<=8&&Math.abs(previous.x-line.x)<=40||Math.abs(previous.x-line.x)<=8&&Math.abs(previous.x+previous.w-line.x-line.w)<=40
+          ||Math.abs(line.x-previous.x-(previous.x+previous.w-line.x-line.w))<=10&&Math.abs(line.x-previous.x)<=24);
+        const sameEnd=taper||ragged&&previous.owner&&previous.owner===line.owner&&Math.abs(previous.x+previous.w-line.x-line.w)<=16;
         if(gap<10||gap>70||!sameEnd&&Math.min(previous.w,line.w)/Math.max(previous.w,line.w)<.72)return false;
         if(!sameEnd&&Math.abs(previous.x-line.x)>Math.max(10,Math.min(previous.w,line.w)*.12)||right-left<Math.min(previous.w,line.w)*.8)return false;
         if(block.lines.length>1){const step=(previous.y-block.y)/(block.lines.length-1);if(Math.abs(gap-step)>Math.max(5,step*.35))return false;}

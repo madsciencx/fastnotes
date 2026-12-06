@@ -26,7 +26,7 @@
     ctx.restore();
   }
   // Hand-drawn X marks (choice-marks.js) become the variants of ✗ used for multiple-choice answers.
-  const glyphs=()=>{const d=options.getData();if(d?.glyphs&&root.HandwritingChoiceMarks&&!d.glyphs['✗'])d.glyphs['✗']=root.HandwritingChoiceMarks;return d;};
+  const glyphs=()=>{const d=options.getData();if(d?.glyphs&&root.HandwritingChoiceMarks&&!d.glyphs['✗'])d.glyphs['✗']=root.HandwritingChoiceMarks;if(d?.glyphs&&root.HandwritingTickMarks&&!d.glyphs['✓'])d.glyphs['✓']=root.HandwritingTickMarks;return d;};
   const boxNodes=new Map();
   const getLayout=(box,guides=false)=>M.cachedBlock(box,glyphs(),guides);
   // One pdf.js worker is started ahead of time and shared by every document, so
@@ -267,7 +267,10 @@
           let lines=root.HandwritingAnswerLines.detect(image,{scale:ratio,metadata:true,pageEdge:true}),nativeContext=null,markers=info.questionMarkers;
           const text=info.nativeText||(info.nativeText=await info.pdfPage.getTextContent());
           const native=root.HandwritingQuestions.context(text.items,info.transform,lines,image,ratio);
-          if(native.markers.length>=2||text.items.map(i=>i.str||'').join('').replace(/[^A-Za-zก-๙]/g,'').length>16||native.lines.some(l=>l.nativeBlank)){nativeContext=native;const lib=await pdfjs();native.illustrations=info.illustrations||(info.illustrations=root.HandwritingQuestions.imageAreas(await info.pdfPage.getOperatorList(),lib.OPS,info.transform,info.width,info.height));lines=native.lines;markers=native.markers;}
+          if(native.markers.length>=2||text.items.map(i=>i.str||'').join('').replace(/[^A-Za-zก-๙]/g,'').length>16||native.lines.some(l=>l.nativeBlank)){nativeContext=native;const lib=await pdfjs();let operators=null;const ops=async()=>operators||(operators=await info.pdfPage.getOperatorList());native.illustrations=info.illustrations||(info.illustrations=root.HandwritingQuestions.imageAreas(await ops(),lib.OPS,info.transform,info.width,info.height));native.pictures=info.pictures||(info.pictures=info.pdfPage.getOperatorList?root.HandwritingQuestions.imageAreas(await ops(),lib.OPS,info.transform,info.width,info.height,{all:true}):info.illustrations);lines=native.lines;markers=native.markers;}
+          // Without a text layer, short rules hugging printed words are text edges, not answers.
+          // The printed name / class / number row (a text layer over a scanned sheet) belongs to the name button.
+          if(!nativeContext)lines=root.HandwritingQuestions.clearOfText(lines,image,ratio).filter(l=>!(native.forms||[]).some(f=>Math.abs(l.y-f.baseline)<Math.max(10,(f.h||12)*.85)&&l.x+l.w>=f.x-20&&l.x<=f.x+(f.w||info.width)+24));
           if(!nativeContext&&!markers){
             try{markers=root.HandwritingQuestions.fromText(text.items,info.transform);
             if(markers.length<2){
@@ -358,9 +361,9 @@
             }catch(error){if(job.cancelled||error.name==='RenderingCancelledException')throw error;console.warn('Question labels unavailable; numbering answer areas automatically.',error);markers=[];}
             if(job.cancelled)break;markers=[...markers,...(info.imageContext?.letters||[])];info.questionMarkers=markers;
           }
-          const ruled=root.HandwritingQuestions.lineRegions(lines,markers,image,ratio,nativeContext||info.imageContext,{start:detected+1});
+          const ruled=root.HandwritingQuestions.lineRegions(lines,markers,image,ratio,nativeContext||info.imageContext,{start:detected+1,ocr:!nativeContext});
           const tableDiagnostics={};
-          const tableFields=root.HandwritingTableAnswers.detect(image,{scale:ratio,printed:nativeContext?root.HandwritingTableAnswers.textParts(text.items,info.transform):info.imageContext?.partial?null:info.imageContext?.printed||null,forms:(nativeContext||info.imageContext)?.forms||[],lines,diagnostics:tableDiagnostics});
+          const tableFields=root.HandwritingTableAnswers.detect(image,{scale:ratio,printed:nativeContext?root.HandwritingTableAnswers.textParts(text.items,info.transform):info.imageContext?.partial?null:info.imageContext?.printed||null,forms:(nativeContext||info.imageContext)?.forms||[],images:nativeContext?.pictures||[],lines,diagnostics:tableDiagnostics});
           const answerBlocks=root.HandwritingQuestions.mainAnswerRegions(ruled,tableFields,markers,{start:detected+1});
           // Headings followed by plain white space (no rules) get one box for that space.
           // With two or more such headings, rules above the first one are the page header
@@ -369,11 +372,16 @@
           if(nativeContext?.headings?.length)answerBlocks.push(...root.HandwritingQuestions.blankRegions(nativeContext.headings,answerBlocks,image,ratio,nativeContext.printed));
           // Multiple-choice questions get one small box that becomes an X on the chosen option.
           for(const c of nativeContext?.choices||[])if(!answerBlocks.some(b=>b.y<c.y+c.h&&b.y+(b.h||0)>c.question.y))answerBlocks.push(c);
+          // True/false statements get one mark spot each (✓ or ✗). A short blank detected on the
+          // same spot is that mark's place, not a separate answer.
+          for(const m of nativeContext?.marks||[]){
+            for(let i=answerBlocks.length-1;i>=0;i--){const b=answerBlocks[i];if(b.kind!=='table'&&b.kind!=='choice'&&b.kind!=='mark'&&Math.abs((b.y??0)-(m.y+m.h))<m.h*1.2&&(m.soleBlank||b.x<m.x+m.w+6&&b.x+(b.w||0)>m.x-6&&(b.w||0)<m.w+40))answerBlocks.splice(i,1);}
+            answerBlocks.push(m);}
           detected+=answerBlocks.length;
           info.answerDiagnostics={page:info.index+1,strategy:nativeContext?'native-text':info.scanStrategy||'cached-markers',lines,markers,tables:tableDiagnostics,regions:answerBlocks.map(b=>({number:b.number,group:b.group,x:b.x,y:b.y,w:b.w,rows:b.lines.length,...(b.kind==='table'?{kind:'table',row:b.row,column:b.column}:{})}))};
           for(const line of answerBlocks){
             const key=line.questionKey?`${info.index}:q:${line.questionKey}`:`${info.index}:${Math.round(line.x)}:${Math.round(line.y)}:${Math.round(line.w)}:${line.lines.length}`;
-            if(dismissedAnswerKeys.has(key)||[...boxes,...found].some(b=>b.page===info.index&&(b.answerLine?.key===key||root.HandwritingQuestions.coveredField(line,b))))continue;
+            if(dismissedAnswerKeys.has(key)||[...boxes,...found].some(b=>b.page===info.index&&(b.answerLine?.key===key||b.answerLine?.tableKey===key||(line.kind!=='table'||!b.answerLine?.tableKey)&&root.HandwritingQuestions.coveredField(line,b))))continue;
             if(line.kind==='blank'){
               const box=M.clampBox({id:'box'+(++serial),page:info.index,x:line.x,y:line.y,w:line.w,h:line.h,contentPadding:4,text:'',questionNumber:line.number,questionGroup:'',questionLabel:'',config:{...cfg},offsets:{},answerLine:{...line,key,emptyHeight:line.h}},info);found.push(box);continue;
             }
@@ -381,8 +389,20 @@
               const o=line.options[0],size=Math.max(6,o.h*.75),s=Math.ceil(size*1.75)+2;
               const box=M.clampBox({id:'box'+(++serial),page:info.index,x:Math.max(0,o.x-s-2),y:o.y+o.h/2-s/2,w:s,h:s,contentPadding:0,text:'',questionNumber:line.number,questionGroup:'',questionLabel:'',config:{...cfg,size,variation:cfg.variation||65},offsets:{},answerLine:{...line,key,emptyHeight:s}},info);found.push(box);continue;
             }
+            if(line.kind==='mark'){
+              const size=Math.max(6,line.h*.8),s=Math.ceil(size*1.75)+2;
+              const box=M.clampBox({id:'box'+(++serial),page:info.index,x:Math.max(0,(line.printedSpot?line.x+line.w/2:line.question.x-9-size*.6)-size*.59),y:line.y+line.h*.62-size*.44,w:s,h:s,contentPadding:0,text:'',questionNumber:line.number,questionGroup:'',questionLabel:'',config:{...cfg,size,variation:cfg.variation||65},offsets:{},answerLine:{...line,key,emptyHeight:s}},info);found.push(box);continue;
+            }
             if(line.kind==='table'){
-              const box=M.clampBox({id:'box'+(++serial),page:info.index,x:line.x+4,y:line.y+4,w:line.w-8,h:line.h-8,contentPadding:4,text:'',questionNumber:line.number,questionGroup:'',questionLabel:'',config:{...cfg},offsets:{},answerLine:{...line,key,emptyHeight:line.h-8}},info);found.push(box);continue;
+              // One box per empty cell, so each answer is written inside its own cell.
+              // The cells keep the table's question number; tableKey ties them together.
+              const cells=line.cells?.length>1?line.cells:null;
+              if(!cells){const box=M.clampBox({id:'box'+(++serial),page:info.index,x:line.x+4,y:line.y+4,w:line.w-8,h:line.h-8,contentPadding:4,text:'',questionNumber:line.number,questionGroup:'',questionLabel:'',config:{...cfg},offsets:{},answerLine:{...line,key,emptyHeight:line.h-8}},info);found.push(box);continue;}
+              for(const [i,c]of cells.entries()){
+                const cellKey=`${key}:cell:${i}`;if(dismissedAnswerKeys.has(cellKey))continue;
+                const box=M.clampBox({id:'box'+(++serial),page:info.index,x:c.x+4,y:c.y+4,w:c.w-8,h:c.h-8,contentPadding:4,text:'',questionNumber:line.number,questionGroup:'',questionLabel:'',config:{...cfg},offsets:{},answerLine:{...line,x:c.x,y:c.y,w:c.w,h:c.h,row:c.row,column:c.column,cells:[c],key:cellKey,tableKey:key,emptyHeight:c.h-8}},info);found.push(box);
+              }
+              continue;
             }
             const spacing=lines.reduce((gap,other)=>{
               const distance=Math.abs(line.y-other.y);
@@ -412,7 +432,7 @@
   // Multiple choice: a letter (ก ข ค ง, a–d, 1–4) or the option text moves the box onto that
   // option label and writes an X there. Anything else is kept as typed.
   function choiceAnswer(box,text){
-    const line=box?.answerLine;if(line?.kind!=='choice'||typeof text!=='string')return text;
+    const line=box?.answerLine;if(line?.kind==='mark'&&typeof text==='string')return markAnswer(box,text);if(line?.kind!=='choice'||typeof text!=='string')return text;
     const t=text.trim().replace(/^(?:ตอบ|คำตอบ|answer)\s*[:：]?\s*/iu,'').replace(/^ข้อ\s*/u,''),s=line.emptyHeight;
     if(!t){const o=line.options[0];box.x=Math.max(0,o.x-s-2);box.y=o.y+o.h/2-s/2;return '';}
     if(/^[xX×✗✕]$/u.test(t))return '✗';
@@ -421,6 +441,12 @@
     if(!(index>=0&&index<line.options.length))index=line.options.findIndex(o=>o.text&&o.text.length>2&&t.includes(o.text));
     const o=line.options[index];if(!o)return text;
     const k=box.config?.size||o.h*.75;box.x=o.x+o.h*.3-k*.59;box.y=o.y+o.h*.62-k*.44;line.chosen=o.label;box.config={...box.config,seed:Math.floor(Math.random()*1e8)};return '✗';
+  }
+  // True/false: ✓ for a true statement, ✗ for a false one; a new random mark each time.
+  function markAnswer(box,text){
+    const t=text.trim().replace(/^(?:ตอบ|คำตอบ|answer)s*[:：]?s*/iu,'');if(!t)return '';
+    const mark=/^(?:[✓✔√/]|ถูก|true|t|correct|yes|ใช่)/iu.test(t)?'✓':/^(?:[✗✕×xX]|ผิด|false|f|wrong|no|ไม่)/iu.test(t)?'✗':null;
+    if(!mark)return text;box.config={...box.config,seed:Math.floor(Math.random()*1e8)};return mark;
   }
   function setAnswer(id,text){
     const box=boxes.find(b=>b.id===id);if(!box||typeof text!=='string'||text.length>10000)return;
@@ -441,7 +467,7 @@
   function originalFile(){return sourceBytes?{bytes:sourceBytes.slice(),filename,type:sourceType,revision:documentRevision}:null;}
   function documentFile(){return original?{bytes:original.slice(),filename:filename.replace(/\.[^.]+$/,'')+'.pdf',type:'application/pdf',revision:documentRevision}:null;}
   function fit(box){
-    if(box.answerLine?.kind==='choice'){box.h=box.w=box.answerLine.emptyHeight;return;}
+    if(box.answerLine?.kind==='choice'||box.answerLine?.kind==='mark'){box.h=box.w=box.answerLine.emptyHeight;return;}
     if(box.answerLine?.kind==='table'){box.h=box.answerLine.emptyHeight;return;}
     if(box.answerLine&&!box.text.trim()){
       const baseline=box.y+box.firstBaseline;
@@ -455,7 +481,7 @@
     const answerHeight=box.answerLine?.span?box.firstBaseline+box.answerLine.span+4:16;
     box.h=Math.min(pages[box.page].height-box.y,Math.max(box.answerLine?answerHeight:40,layout.needed));
   }
-  function syncSelected(text,cfg,guides){const box=selected();if(box){text=choiceAnswer(box,text);const changed=box.text!==text,styleChanged=JSON.stringify(box.config)!==JSON.stringify(cfg);if(root.HandwritingElements.reconcile(box,text))root.ElementEditor.changed(box);box.config=box.answerLine?.kind==='choice'?{...cfg,seed:box.config.seed,size:box.config.size}:{...cfg};if(changed||Number.isFinite(box.firstBaseline)&&styleChanged)fit(box);}renderBoxes(guides);return boxes.flatMap(b=>getLayout(b).unsupported);}
+  function syncSelected(text,cfg,guides){const box=selected();if(box){text=choiceAnswer(box,text);const changed=box.text!==text,styleChanged=JSON.stringify(box.config)!==JSON.stringify(cfg);if(root.HandwritingElements.reconcile(box,text))root.ElementEditor.changed(box);box.config=box.answerLine?.kind==='choice'||box.answerLine?.kind==='mark'?{...cfg,seed:box.config.seed,size:box.config.size}:{...cfg};if(changed||Number.isFinite(box.firstBaseline)&&styleChanged)fit(box);}renderBoxes(guides);return boxes.flatMap(b=>getLayout(b).unsupported);}
   function setGeometry(values){const box=selected();if(!box)return;Object.assign(box,M.clampBox({...box,...values},pages[box.page]));renderBoxes();emit();}
   function removeSelected(){const box=selected();if(!box)return;rememberBoxes();if(box.answerLine?.key){dismissedAnswerKeys.add(box.answerLine.key);sequenceAfterDelete=true;}boxes=boxes.filter(b=>b.id!==box.id);root.HandwritingQuestions.renumberFields(boxes,{forceSequence:sequenceAfterDelete});selectedId=boxes.at(-1)?.id||null;renderBoxes();emit(true);}
   // Ctrl+C / Ctrl+V for whole text boxes. Pasted copies land on the current page, stepping down-right each time.

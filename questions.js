@@ -68,7 +68,42 @@
         const number=String(Number(digits(head.text.match(/^([0-9๐-๙]{1,3})/)[1])));if(number==='0')continue;
         for(const o of g.options)choiceParts.add(o.part);
         const options=g.options.map(({part,index,baseline,...o})=>o),x=Math.min(...options.map(o=>o.x)),y=Math.min(...options.map(o=>o.y)),bottom=Math.max(...g.options.map(o=>o.baseline));
-        choices.push({kind:'choice',number,x,y,w:Math.max(...g.options.map(o=>o.part.x+o.part.w))-x,h:bottom-y,lines:[],options,question:{x:head.x,y:head.y},questionKey:`choice:${number}:${Math.round(y)}`});}
+        choices.push({kind:'choice',number,sourceNumber:number,x,y,w:Math.max(...g.options.map(o=>o.part.x+o.part.w))-x,h:bottom-y,lines:[],options,question:{x:head.x,y:head.y},questionKey:`choice:${number}:${Math.round(y)}`});}
+    }
+    // True/false statements: the instructions ask for a mark (✓ / ✗, ถูก / ผิด) in front of
+    // each numbered statement. Each statement gets one small spot: the short blank printed
+    // just before or after its number, or else the space in front of the number.
+    const marks=[];
+    {const directive=s=>/(?:ถูก[\s\S]{0,120}ผิด|ผิด[\s\S]{0,120}ถูก|\btrue\b[\s\S]{0,60}\bfalse\b|\bT\s*(?:\/|or)\s*F\b)/i.test(s)&&/(?:เครื่องหมาย|ติ๊ก|ติก|กากบาท|[✓✔✗✕×/]|\bx\b|\bmark\b|\btick\b|\bcircle\b|\bwrite\b)/i.test(s);
+      const blankish=s=>/^[(（\[]?[\s._…\-–—]*[)）\]]?$/.test(s)&&/[._…\-–—()（）\[\]]/.test(s);
+      const numbered=/^((?:[(（\[]?[\s._…\-–—]{2,}[)）\]]?|[(（\[]\s*[)）\]])\s*)?([0-9๐-๙]{1,3})\s*[.)](?![0-9])/u;
+      const item=row=>{for(const [j,p]of row.parts.entries()){const m=p.text.match(numbered);
+          if(m){if(!row.parts.slice(0,j).every(q=>blankish(q.text)))return null;
+            const len=Math.max(1,p.text.length),pre=m[1]?p.w*m[1].length/len:0,before=row.parts.slice(0,j).filter(q=>p.x-(q.x+q.w)<30).at(-1);
+            let spot=m[1]&&pre>row.h*.6?{x:p.x,w:pre}:before?{x:before.x,w:before.w}:null;
+            if(!spot){const rest=p.text.slice(m[0].length),after=row.parts[j+1],lead=rest.match(/^\s*((?:[(（\[]?[\s._…\-–—]{3,}[)）\]]?)|[(（\[]\s*[)）\]])/u);
+              if(lead&&lead[1].trim()){const x=p.x+p.w*(m[0].length+lead[0].length-lead[1].length)/len;spot={x,w:p.w*lead[1].length/len};}
+              else if(!rest.trim()&&after&&blankish(after.text)&&after.x-(p.x+p.w)<30)spot={x:after.x,w:after.w};}
+            return {number:String(Number(digits(m[2]))),x:p.x+pre,spot};}
+          if(!blankish(p.text))return null;}
+        return null;};
+      for(const [ri,row]of rows.entries()){
+        if(item(row)||!directive(row.text+' '+(rows[ri+1]?.text||'')))continue;
+        const found=[];let last=row,column=null;
+        for(const r of rows.slice(ri+1)){
+          if(r.baseline-last.baseline>Math.max(60,r.h*4))break;
+          const it=item(r);
+          if(!it){if(found.length&&(directive(r.text)||headers.includes(r)))break;continue;}
+          if(column!==null&&Math.abs(it.x-column)>12){if(it.x<column-12)break;continue;}
+          if(found.length&&Number(it.number)!==Number(found.at(-1).number)+1)break;
+          if(choices.some(c=>c.number===it.number&&Math.abs(c.question.y-r.y)<4))break;
+          column=it.x;found.push({...it,row:r});last=r;
+        }
+        if(found.length<3)continue;
+        for(const f of found){const r=f.row,s=Math.max(10,r.h*1.15),spot=f.spot&&f.spot.w>=s*.6?{x:f.spot.x,w:f.spot.w}:{x:Math.max(0,f.x-s-6),w:s};
+          if(marks.some(m=>m.number===f.number&&Math.abs(m.y-r.y)<4))continue;
+          marks.push({kind:'mark',number:f.number,sourceNumber:f.number,x:spot.x,y:r.y,w:spot.w,h:r.h,printedSpot:spot.w!==s,soleBlank:spot.w!==s&&(r.text.match(/[._…\-–—]{3,}|[(（]\s*[)）]/gu)||[]).length<=1,lines:[],question:{x:f.x,y:r.y},statement:r.text.slice(0,160),questionKey:`mark:${f.number}:${Math.round(r.y)}`});}
+      }
     }
     const blankText=s=>/^(?:[._…\-–—]\s*){2,}$/.test(s);
     const hasBlanks=s=>/[._]\s*[._]\s*[._]\s*[._]|…\s*…/.test(s);
@@ -189,7 +224,7 @@
     const numbered=new Set(candidates.filter(m=>m.kind==='number').map(m=>m.section)),counts=new Map();
     const kept=confirmedMarkers(candidates).filter(m=>m.kind!=='automatic'||!numbered.has(m.section));
     for(const m of kept.filter(m=>m.kind!=='number').sort((a,b)=>a.y-b.y||a.x-b.x)){const next=(counts.get(m.section)||0)+1;counts.set(m.section,next);m.number=String(next);}
-    return {markers:kept,lines:usable.filter((l,i)=>!usable.slice(0,i).some(a=>Math.abs(l.y-a.y)<3&&Math.min(l.x+l.w,a.x+a.w)-Math.max(l.x,a.x)>Math.min(l.w,a.w)*.8)).map(l=>({...l,...(matchesHint(l)?{nativeBlank:true}:{})})),headings,choices,headers:headers.map(r=>({x:r.x,y:r.y,baseline:r.baseline})),printed:printedParts.map(p=>({x:p.x,y:p.y,w:p.w,h:p.h,baseline:p.baseline})),forms:forms.map(r=>({x:r.x,y:r.y,baseline:r.baseline,h:r.h,w:Math.max(...r.parts.map(p=>p.x+p.w))-r.x}))};
+    return {markers:kept,lines:usable.filter((l,i)=>!usable.slice(0,i).some(a=>Math.abs(l.y-a.y)<3&&Math.min(l.x+l.w,a.x+a.w)-Math.max(l.x,a.x)>Math.min(l.w,a.w)*.8)).map(l=>({...l,...(matchesHint(l)?{nativeBlank:true}:{})})),headings,choices,marks,headers:headers.map(r=>({x:r.x,y:r.y,baseline:r.baseline})),printed:printedParts.map(p=>({x:p.x,y:p.y,w:p.w,h:p.h,baseline:p.baseline})),forms:forms.map(r=>({x:r.x,y:r.y,baseline:r.baseline,h:r.h,w:Math.max(...r.parts.map(p=>p.x+p.w))-r.x}))};
   }
   function badges(image,scale=1){
     const w=Math.floor(image.width/scale),h=Math.floor(image.height/scale),mask=new Uint8Array(w*h),queue=new Int32Array(w*h),out=[];
@@ -259,12 +294,26 @@
     }
     return {forms,letters,headers:[],printed};
   }
-  function imageAreas(list,ops,transform,width,height){
+  // On a page without a text layer, the lower edge of a printed word (or an underline
+  // touching it) looks like a short rule. A writing rule has clear paper right above and
+  // below it; a text edge has glyph strokes within a few pixels.
+  function clearOfText(lines,image,scale){
+    const {width,height,data}=image||{};if(!width||!data)return lines;
+    // The edge of a coloured shape (a title pill) has colour on one side and paper on
+    // the other; a rule drawn on a coloured panel has the same colour on both sides.
+    const band=(l,from,to,tinted)=>{let ink=0,n=0;const y0=Math.max(0,Math.round((l.y+from)*scale)),y1=Math.min(height,Math.round((l.y+to)*scale)),x0=Math.max(0,Math.round(l.x*scale)),x1=Math.min(width,Math.round((l.x+l.w)*scale));
+      for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const p=(y*width+x)*4,r=data[p],g=data[p+1],b=data[p+2];n++;if(data[p+3]<=32)continue;
+        if(tinted?Math.max(r,g,b)-Math.min(r,g,b)>=40&&Math.min(r,g,b)<225:Math.max(r,g,b)<140)ink++;}return n?ink/n:0;};
+    // A short dark stroke with picture colour on both sides is part of a photo or drawing.
+    return lines.filter(l=>{const above=band(l,-7,-2,true),below=band(l,2,7,true);
+      return Math.max(band(l,-7,-2),band(l,2,7))<=.12&&Math.abs(above-below)<=.3&&!(l.w<120&&Math.min(above,below)>.8);});
+  }
+  function imageAreas(list,ops,transform,width,height,{all=false}={}){
     const multiply=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
     let matrix=[1,0,0,1,0,0];const stack=[],areas=[];
     const add=m=>{const t=multiply(transform,m),points=[[0,0],[0,1],[1,0],[1,1]].map(([x,y])=>({x:t[0]*x+t[2]*y+t[4],y:t[1]*x+t[3]*y+t[5]})),x=Math.min(...points.map(p=>p.x)),y=Math.min(...points.map(p=>p.y)),w=Math.max(...points.map(p=>p.x))-x,h=Math.max(...points.map(p=>p.y))-y;
       // Whole-page scans and large image panels contain real answer rules.
-      if(w>=16&&h>=16&&w*h<width*height*.3&&w<width*.9&&x+w>0&&y+h>0)areas.push({x,y,w,h});
+      if(w>=16&&h>=16&&(all||w*h<width*height*.3&&w<width*.9)&&x+w>0&&y+h>0)areas.push({x,y,w,h});
     };
     for(let i=0;i<(list?.fnArray||[]).length;i++){
       const op=list.fnArray[i],args=list.argsArray[i]||[];
@@ -295,7 +344,10 @@
     }
     return panels;
   }
-  function lineRegions(lines,markers,image,scale=1,ctx=null,{start=1}={}){
+  function lineRegions(lines,markers,image,scale=1,ctx=null,{start=1,ocr=false}={}){
+    // On OCR-read pages, a full printed row (a question's text) between two rules separates them.
+    const textRow=(y0,y1,x0,x1)=>{const words=(ctx?.printed||[]).filter(p=>p.baseline>y0&&p.baseline<y1&&p.x<=x1&&p.x+p.w>=x0);
+      return words.some(p=>words.filter(o=>Math.abs(o.baseline-p.baseline)<7).reduce((s,o)=>s+o.w,0)>=Math.min(140,(x1-x0)*.3));};
     const contains=(p,l)=>l.x>=p.x+4&&l.x+l.w<=p.x+p.w-4&&l.y>p.y+10&&l.y<p.y+p.h-10;
     const panels=answerPanels(image,scale).filter(p=>lines.filter(l=>contains(p,l)).length>=2);
     // Several framed questions without main labels still have a hierarchy.
@@ -344,7 +396,9 @@
     usable=usable.filter(l=>!ctx||!backed.has(l.owner)||l.nativeBlank);
     const boundary=(a,b)=>{
       if(a.section!==b.section||a.owner!==b.owner&&(a.owner||b.owner))return true;
-      if(a.owner)return false;
+      // A full printed line in a wide gap between two rules is the next question's
+      // text, even when both rules fall under the same label further up.
+      if(a.owner)return ocr&&b.y-a.y>48&&textRow(a.y+8,b.y-8,b.x,b.x+b.w);
       return (ctx?.printed||[]).some(p=>p.baseline>a.y+4&&p.baseline<=b.y+2&&p.x<=b.x+b.w+20&&p.x+p.w>=b.x-140);
     };
     const grouped=root.HandwritingAnswerLines.group(usable,image,{scale,boundary,ragged:true,items:true});
@@ -385,7 +439,11 @@
         let n=0;for(let x=Math.max(0,Math.floor(x0*scale));x<Math.min(w,Math.ceil(x1*scale));x+=step){const q=(y*w+x)*4;if(data[q+3]>32&&.2126*data[q]+.7152*data[q+1]+.0722*data[q+2]<150)n++;}
         run=n>2?run+1:0;best=Math.max(best,run);
       }
-      return best/scale>=26;};
+      return best/scale>=26||ocr&&textRow(y0+5,y1-5,x0,x1);};
+    // On OCR pages, two blanks of one question on the same row ("ดอกชนิด…… ประเภทผลคือ……")
+    // have printed words between them: each blank keeps its own box.
+    if(ocr)for(const r of result.filter(r=>r.ownerKey&&result.some(s=>s!==r&&s.ownerKey===r.ownerKey&&Math.abs(s.y-r.y)<5))){
+      const at=Math.round(r.x);r.keepSub=true;r.ownerKey+='@'+at;if(r.parentKey)r.parentKey+='@'+at;}
     const merged=mergeMainRegions(result,{separated});
     const fields=merged.map((r,i)=>({id:String(i),page:0,questionNumber:r.number,questionLabel:r.label,questionGroup:r.group,answerLine:r}));renumberFields(fields,{start});fields.forEach((f,i)=>{merged[i].number=f.questionNumber;merged[i].label=f.questionLabel;});return merged;
   }
@@ -416,7 +474,7 @@
       split.slice(start).forEach((r,k)=>{if(k&&r[0].parentKey)r.forEach((p,i)=>{r[i]={...p,parentKey:`${p.parentKey}#${k}`};});});
     }
     return split.map(parts=>{
-      parts.sort((a,b)=>a.y-b.y||a.x-b.x);const first=parts[0],sourceNumber=(first.sourceNumber||'').split('.')[0];
+      parts.sort((a,b)=>a.y-b.y||a.x-b.x);const first=parts[0],sourceNumber=first.keepSub&&parts.length===1?first.sourceNumber||'':(first.sourceNumber||'').split('.')[0];
       const lines=parts.flatMap(p=>p.lines||[]).sort((a,b)=>a.y-b.y||a.x-b.x),cells=parts.flatMap(p=>p.cells|| (p.kind==='table'?[{table:p.table,row:p.row,column:p.column,x:p.x,y:p.y,w:p.w,h:p.h}]:[]));
       // Preserve a continuous region's common empty width. Only separate parts
       // need a union, such as side-by-side blanks or vertically listed items.
@@ -487,9 +545,11 @@
       const reserved=new Set(boxes.filter(b=>b.questionManual&&(b.questionGroup||'')===(fields[0]?.questionGroup||'')).map(b=>b.questionNumber?.split('.')[0]).filter(Boolean));
       const nextNumber=()=>{while(reserved.has(String(counter)))counter++;return counter++;};
       const source=b=>b.answerLine.sourceNumber||'',numeric=!forceSequence&&fields.every(b=>validNumber(source(b)));
-      for(const b of fields){const s=source(b);
+      const tables=new Map();// cells of one table are one question
+      for(const b of fields){const s=source(b),table=b.answerLine.tableKey;
         if(numeric){b.questionNumber=s.split('.')[0];}
-        else {b.questionNumber=String(nextNumber());}
+        else if(table&&tables.has(table))b.questionNumber=tables.get(table);
+        else {b.questionNumber=String(nextNumber());if(table)tables.set(table,b.questionNumber);}
         if(s&&b.questionNumber!==s)b.questionLabel=s;
         b.answerLine.generated=!numeric;
       }
@@ -599,6 +659,6 @@
       changes.push({id:box.id,text:e.answer.replace(/\r\n?/g,'\n')});
     }return {changes,missing,ambiguous,skipped};
   }
-  const api={digits,validNumber,normalizeNumber,compareNumbers,marker,fromText,fromOCR,fromOCRContext,context,badges,regions,lineRegions,mainAnswerRegions,blankRegions,imageAreas,coveredField,renumberFields,parseAnswers,parseAnswerResponse,parseAnswerSets,planImport};root.HandwritingQuestions=api;
+  const api={clearOfText,digits,validNumber,normalizeNumber,compareNumbers,marker,fromText,fromOCR,fromOCRContext,context,badges,regions,lineRegions,mainAnswerRegions,blankRegions,imageAreas,coveredField,renumberFields,parseAnswers,parseAnswerResponse,parseAnswerSets,planImport};root.HandwritingQuestions=api;
   if(typeof module!=='undefined'&&module.exports){root.HandwritingAnswerLines=require('./answer-lines.js');module.exports=api;}
 })(typeof window!=='undefined'?window:globalThis);
