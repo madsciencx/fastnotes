@@ -42,6 +42,13 @@
       if(/^(?:Part|Task|Section|ตอนที่|ส่วนที่)\s*[0-9IVXABก-ฮ]/i.test(row.text))headers.push(row);
       if(/(?:Name.*Class|Class\s+No\.?|ชื่อ.*(?:นามสกุล|ชั้น|เลขที่)|นามสกุล.*เลขที่)/i.test(row.text)||/^(?:Name|Class|No\.?|ชื่อ|เลขที่|ชั้น)\s*[:._…]/i.test(row.text)||/^(?:Name|Class|No\.?|ชื่อ|เลขที่)\s*[:._\s]*$/i.test(row.text))forms.push(row);
     }
+    // Spelled-out question headings ("หัวข้อที่ 3", "ข้อที่ 2", "Question 4") often head
+    // an empty writing space with no printed rule at all.
+    // Some Thai fonts export tone marks as stray Latin letters or digits
+    // ("หัวข6อที่"), so compare without marks or characters wedged between Thai letters.
+    const headingPattern=/^(?:หวขอ\s*(?:ท)?|ขอ\s*ท|คำถาม\s*(?:ขอ)?\s*(?:ท)?|โจทย\s*(?:ขอ)?\s*(?:ท)?|Question|Q\.)\s*([0-9๐-๙]{1,3})(?![0-9๐-๙])/iu;
+    const headingKey=s=>s.replace(/(?<=[ก-ฮ])[^\s฀-๿](?=[ก-๎])/gu,'').replace(/[ัิ-ฺ็-๎]/gu,'');
+    const headings=rows.filter(r=>!forms.includes(r)).map(r=>{const m=headingKey(r.text).match(headingPattern);return m&&Number(digits(m[1]))>0?{number:String(Number(digits(m[1]))),x:r.x,y:r.y,h:r.h,baseline:r.baseline}:null;}).filter(Boolean);
     const blankText=s=>/^(?:[._…\-–—]\s*){2,}$/.test(s);
     const hasBlanks=s=>/[._]\s*[._]\s*[._]\s*[._]|…\s*…/.test(s);
     const printedParts=parts.filter(p=>!blankText(p.text)&&!hasBlanks(p.text));
@@ -127,6 +134,7 @@
         if(value&&validNumber(digits(value)))n.push({number:digits(value),x:p.x,y:p.y,h:p.h,example:true});
       }
       for(const m of inlineMarkers.filter(m=>Math.abs(m.y+m.h-row.baseline)<6))n.push(m);
+      for(const hd of headings)if(Math.abs(hd.baseline-row.baseline)<1&&!n.some(m=>m.number===hd.number))n.push({number:hd.number,x:hd.x,y:hd.y,h:hd.h,heading:true});
       // A numbered list can join its digit directly to the dotted answer run.
       // Require an actual writing rule on that baseline, not a score or value.
       for(const p of row.parts){const list=digits(p.text).match(/^(\d{1,3})\s*[._…]{4,}/u);if(list&&Number(list[1])>0&&usable.some(l=>Math.abs(l.y-p.baseline)<7&&l.x>=p.x-3&&l.x<p.x+30)&&!n.some(m=>Math.abs(m.x-p.x)<3))n.push({number:String(Number(list[1])),x:p.x,y:p.y,h:p.h,answerList:true});}
@@ -160,7 +168,7 @@
     const numbered=new Set(candidates.filter(m=>m.kind==='number').map(m=>m.section)),counts=new Map();
     const kept=confirmedMarkers(candidates).filter(m=>m.kind!=='automatic'||!numbered.has(m.section));
     for(const m of kept.filter(m=>m.kind!=='number').sort((a,b)=>a.y-b.y||a.x-b.x)){const next=(counts.get(m.section)||0)+1;counts.set(m.section,next);m.number=String(next);}
-    return {markers:kept,lines:usable.filter((l,i)=>!usable.slice(0,i).some(a=>Math.abs(l.y-a.y)<3&&Math.min(l.x+l.w,a.x+a.w)-Math.max(l.x,a.x)>Math.min(l.w,a.w)*.8)).map(l=>({...l,...(matchesHint(l)?{nativeBlank:true}:{})})),headers:headers.map(r=>({x:r.x,y:r.y,baseline:r.baseline})),printed:printedParts.map(p=>({x:p.x,y:p.y,w:p.w,h:p.h,baseline:p.baseline})),forms:forms.map(r=>({x:r.x,y:r.y,baseline:r.baseline,h:r.h,w:Math.max(...r.parts.map(p=>p.x+p.w))-r.x}))};
+    return {markers:kept,lines:usable.filter((l,i)=>!usable.slice(0,i).some(a=>Math.abs(l.y-a.y)<3&&Math.min(l.x+l.w,a.x+a.w)-Math.max(l.x,a.x)>Math.min(l.w,a.w)*.8)).map(l=>({...l,...(matchesHint(l)?{nativeBlank:true}:{})})),headings,headers:headers.map(r=>({x:r.x,y:r.y,baseline:r.baseline})),printed:printedParts.map(p=>({x:p.x,y:p.y,w:p.w,h:p.h,baseline:p.baseline})),forms:forms.map(r=>({x:r.x,y:r.y,baseline:r.baseline,h:r.h,w:Math.max(...r.parts.map(p=>p.x+p.w))-r.x}))};
   }
   function badges(image,scale=1){
     const w=Math.floor(image.width/scale),h=Math.floor(image.height/scale),mask=new Uint8Array(w*h),queue=new Int32Array(w*h),out=[];
@@ -411,6 +419,34 @@
     const result=mergeMainRegions([...ruled,...tableRegions]).sort((a,b)=>a.y-b.y||a.x-b.x);
     const fields=result.map((r,i)=>({id:String(i),page:0,questionNumber:r.number,questionGroup:r.group,answerLine:r}));renumberFields(fields,{start});fields.forEach((f,i)=>{result[i].number=f.questionNumber;});return result;
   }
+  // Worksheets that leave plain white space under each heading instead of rules.
+  // A heading that already owns ruled or table answers is left alone, so dotted
+  // worksheets keep their existing boxes. The writing area starts after the
+  // heading's own text (including a pale hint line) and ends before the next
+  // printed content, the next heading, or the page margin.
+  function blankRegions(headings,blocks,image,scale=1,printed=[]){
+    if(!headings?.length||!image)return [];
+    const W=image.width/scale,H=image.height/scale,{data}=image,out=[];
+    const left=Math.min(...headings.map(h=>h.x)),right=Math.min(W-24,Math.max(W*.6,W-left,...printed.map(p=>p.x+p.w)));
+    const inkRow=(y,x0,x1)=>{const py=Math.round(y*scale);if(py<0||py>=image.height)return 0;let n=0;
+      for(let x=Math.max(0,Math.floor(x0*scale));x<Math.min(image.width,Math.ceil(x1*scale));x++){const p=(py*image.width+x)*4,l=.2126*data[p]+.7152*data[p+1]+.0722*data[p+2];if(data[p+3]>32&&l<215)n++;}
+      return n;};
+    const sorted=[...headings].sort((a,b)=>a.y-b.y);
+    for(const [i,h] of sorted.entries()){
+      const next=sorted[i+1],limit=Math.min(next?next.y-8:H-30,H-30);
+      if(limit-h.baseline<60)continue;
+      if(blocks.some(b=>b.y>h.y-2&&b.y<limit))continue;
+      const x0=Math.max(8,h.x),x1=right;if(x1-x0<120)continue;
+      // Skip the heading's text lines: find the first clear stretch below it.
+      let y=h.baseline+2,start=-1,run=0;
+      for(;y<limit;y+=1){if(inkRow(y,x0,x1)>1){run=0;start=-1;}else{if(start<0)start=y;if(++run>=18)break;}}
+      if(start<0||run<18)continue;
+      let end=start;for(y=start;y<limit&&inkRow(y,x0,x1)<=1;y+=1)end=y;
+      const top=start+4,bottom=end-6;if(bottom-top<40)continue;
+      out.push({kind:'blank',number:h.number,sourceNumber:h.number,group:'',label:'',x:x0,y:top,w:x1-x0,h:bottom-top,span:0,lines:[],layout:'flow',questionKey:`blank:${h.number}:${Math.round(h.y)}`});
+    }
+    return out;
+  }
   function confirmedMarkers(markers){
     return [...markers].filter(m=>!m.number?.includes('.')||markers.some(p=>p!==m&&p.number===m.number.split('.')[0]&&(p.section||'')===(m.section||'')&&p.y<=m.y+(m.inlineBlank?2:0)&&m.y-p.y<260&&(m.inlineBlank||Math.abs(m.x-p.x)<160||markers.some(s=>s!==m&&s.number?.startsWith(`${p.number}.`)&&(s.section||'')===(m.section||'')&&Math.abs(s.y-m.y)<8&&Math.abs(s.x-p.x)<160)))||new Set(markers.filter(p=>p.number?.includes('.')&&p.number.split('.')[0]===m.number.split('.')[0]&&(p.section||'')===(m.section||'')&&(m.inlineBlank||Math.abs(p.x-m.x)<80)).map(p=>p.number)).size>=2);
   }
@@ -542,6 +578,6 @@
       changes.push({id:box.id,text:e.answer.replace(/\r\n?/g,'\n')});
     }return {changes,missing,ambiguous,skipped};
   }
-  const api={digits,validNumber,normalizeNumber,compareNumbers,marker,fromText,fromOCR,fromOCRContext,context,badges,regions,lineRegions,mainAnswerRegions,imageAreas,coveredField,renumberFields,parseAnswers,parseAnswerResponse,parseAnswerSets,planImport};root.HandwritingQuestions=api;
+  const api={digits,validNumber,normalizeNumber,compareNumbers,marker,fromText,fromOCR,fromOCRContext,context,badges,regions,lineRegions,mainAnswerRegions,blankRegions,imageAreas,coveredField,renumberFields,parseAnswers,parseAnswerResponse,parseAnswerSets,planImport};root.HandwritingQuestions=api;
   if(typeof module!=='undefined'&&module.exports){root.HandwritingAnswerLines=require('./answer-lines.js');module.exports=api;}
 })(typeof window!=='undefined'?window:globalThis);

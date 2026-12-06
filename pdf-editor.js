@@ -361,11 +361,19 @@
           const tableDiagnostics={};
           const tableFields=root.HandwritingTableAnswers.detect(image,{scale:ratio,printed:nativeContext?root.HandwritingTableAnswers.textParts(text.items,info.transform):info.imageContext?.partial?null:info.imageContext?.printed||null,forms:(nativeContext||info.imageContext)?.forms||[],lines,diagnostics:tableDiagnostics});
           const answerBlocks=root.HandwritingQuestions.mainAnswerRegions(ruled,tableFields,markers,{start:detected+1});
+          // Headings followed by plain white space (no rules) get one box for that space.
+          // With two or more such headings, rules above the first one are the page header
+          // (name/date blanks, divider lines), not answers; the name button handles those.
+          if(nativeContext?.headings?.length>=2){const first=Math.min(...nativeContext.headings.map(h=>h.y));for(let i=answerBlocks.length-1;i>=0;i--)if(answerBlocks[i].kind!=='table'&&answerBlocks[i].y<first-4)answerBlocks.splice(i,1);}
+          if(nativeContext?.headings?.length)answerBlocks.push(...root.HandwritingQuestions.blankRegions(nativeContext.headings,answerBlocks,image,ratio,nativeContext.printed));
           detected+=answerBlocks.length;
           info.answerDiagnostics={page:info.index+1,strategy:nativeContext?'native-text':info.scanStrategy||'cached-markers',lines,markers,tables:tableDiagnostics,regions:answerBlocks.map(b=>({number:b.number,group:b.group,x:b.x,y:b.y,w:b.w,rows:b.lines.length,...(b.kind==='table'?{kind:'table',row:b.row,column:b.column}:{})}))};
           for(const line of answerBlocks){
             const key=line.questionKey?`${info.index}:q:${line.questionKey}`:`${info.index}:${Math.round(line.x)}:${Math.round(line.y)}:${Math.round(line.w)}:${line.lines.length}`;
             if(dismissedAnswerKeys.has(key)||[...boxes,...found].some(b=>b.page===info.index&&(b.answerLine?.key===key||root.HandwritingQuestions.coveredField(line,b))))continue;
+            if(line.kind==='blank'){
+              const box=M.clampBox({id:'box'+(++serial),page:info.index,x:line.x,y:line.y,w:line.w,h:line.h,contentPadding:4,text:'',questionNumber:line.number,questionGroup:'',questionLabel:'',config:{...cfg},offsets:{},answerLine:{...line,key,emptyHeight:line.h}},info);found.push(box);continue;
+            }
             if(line.kind==='table'){
               const box=M.clampBox({id:'box'+(++serial),page:info.index,x:line.x+4,y:line.y+4,w:line.w-8,h:line.h-8,contentPadding:4,text:'',questionNumber:line.number,questionGroup:'',questionLabel:'',config:{...cfg},offsets:{},answerLine:{...line,key,emptyHeight:line.h-8}},info);found.push(box);continue;
             }
