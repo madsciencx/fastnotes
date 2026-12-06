@@ -1,15 +1,6 @@
-// Hand-drawn tick marks (✓) for true/false answers. pdf-editor.js adds them as the variants
-// of "✓"; each answer picks one at random. These are drawn as uneven pen strokes until
-// ticks traced from a real sample sheet replace them.
+// Hand-drawn tick marks (✓) for true/false answers, traced from the user's sample sheet
+// (caligraph/trace_marks.py). pdf-editor.js adds them as the variants of "✓"; each answer
+// picks one at random.
 (function(root){
-  let seed=20261206;const rand=()=>((seed=(seed*1103515245+12345)%2147483648)/2147483648);
-  const marks=[];
-  for(let i=0;i<10;i++){
-    // A short stroke down to the bottom point, then a long stroke up to the right.
-    const w=13+rand()*5,h=14+rand()*5,bx=w*(.3+rand()*.12),by=h,sx=rand()*1.5,sy=h*(.45+rand()*.15);
-    const ex=w-rand()*1.5,ey=rand()*2,mx=(bx+ex)/2+(rand()-.3)*1.6,my=(by+ey)/2+(rand()-.5)*1.6;
-    const p=(x,y)=>`${x.toFixed(2)} ${y.toFixed(2)}`;
-    marks.push({paths:[`M ${p(sx,sy)} L ${p((sx+bx)/2+(rand()-.5),(sy+by)/2+rand()*.8)} L ${p(bx,by)} L ${p(mx,my)} L ${p(ex,ey)}`],w,h,bodyBaseline:h});
-  }
-  root.HandwritingTickMarks=marks;
+  root.HandwritingTickMarks=[{"paths":["M 0.00 12.86 L 4.34 15.81 L 5.27 15.81 L 6.05 15.19 L 7.28 11.62 L 9.30 3.41 L 10.85 0.00"],"w":10.85,"h":15.81,"bodyBaseline":15.81},{"paths":["M 0.00 14.41 L 0.47 15.03 L 1.24 15.03 L 5.74 20.00 L 6.66 20.61 L 7.44 20.61 L 8.06 20.00 L 9.61 14.57 L 12.56 0.00"],"w":12.56,"h":20.61,"bodyBaseline":20.61},{"paths":["M 0.00 8.37 L 1.24 10.39 L 3.10 12.24 L 3.88 12.24 L 4.34 11.78 L 7.60 0.00"],"w":7.6,"h":12.24,"bodyBaseline":12.24},{"paths":["M 0.00 15.81 L 0.62 17.05 L 1.86 17.98 L 3.57 20.15 L 4.03 20.15 L 4.49 19.68 L 5.43 15.97 L 6.97 6.97 L 7.91 3.26 L 9.15 0.00"],"w":9.15,"h":20.15,"bodyBaseline":20.15},{"paths":["M 0.00 13.80 L 2.02 15.03 L 3.10 15.03 L 3.57 14.57 L 5.27 10.07 L 6.05 6.82 L 8.37 0.00"],"w":8.37,"h":15.03,"bodyBaseline":15.03},{"paths":["M 0.00 11.94 L 1.55 14.88 L 2.02 15.35 L 2.79 15.35 L 3.72 13.33 L 6.97 0.00"],"w":6.97,"h":15.35,"bodyBaseline":15.35},{"paths":["M 0.00 12.86 L 0.31 13.48 L 1.24 13.80 L 3.10 15.81 L 4.34 16.12 L 4.96 15.50 L 6.05 12.09 L 8.37 0.00"],"w":8.37,"h":16.12,"bodyBaseline":16.12},{"paths":["M 0.00 13.95 L 2.79 16.90 L 3.72 16.90 L 4.18 16.43 L 5.27 13.48 L 8.68 0.00"],"w":8.68,"h":16.9,"bodyBaseline":16.9},{"paths":["M 0.00 11.94 L 4.03 17.05 L 4.96 17.05 L 5.27 16.74 L 6.36 14.11 L 10.23 0.00"],"w":10.23,"h":17.05,"bodyBaseline":17.05},{"paths":["M 0.00 11.78 L 1.24 12.71 L 3.10 15.81 L 3.72 16.43 L 4.34 16.43 L 4.96 15.35 L 6.66 8.68 L 9.45 0.00"],"w":9.45,"h":16.43,"bodyBaseline":16.43}];
 })(typeof window!=='undefined'?window:globalThis);
