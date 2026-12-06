@@ -7,7 +7,7 @@
     if(!Number.isFinite(scale)||scale<=0)return [];
     if(!Number.isFinite(minimumWidth)||minimumWidth<20)return [];
     const minimum=minimumWidth*scale;
-    const ink=new Uint8Array(w*h),rules=new Uint8Array(w*h),tint=new Uint8Array(w*h),lum=new Float32Array(w*h);
+    const ink=new Uint8Array(w*h),rules=new Uint8Array(w*h),tint=new Uint8Array(w*h),lum=new Float64Array(w*h);
     for(let i=0;i<ink.length;i++){
       const p=i*4,r=data[p],g=data[p+1],b=data[p+2],low=Math.min(r,g,b);lum[i]=.2126*r+.7152*g+.0722*b;
       tint[i]=data[p+3]>32&&Math.max(r,g,b)-low>=40&&low<225&&lum[i]<248?1:0;

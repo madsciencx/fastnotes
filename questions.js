@@ -126,10 +126,38 @@
         const number=normalizeNumber(match[1].replace(/\.$/,''));if(validNumber(number))inlineMarkers.push({number,x:at(match.index),y:p.y,h:p.h,inlineBlank:true,blankBefore:match.index+match[0].length===chars.length});
       }
     }
+    // Where the dots of a mixed text run are drawn: columns with ink only at the
+    // baseline (dots) and none in the letter-body band above it. Measured from the
+    // page image; null when there is no image or the dots cannot be seen.
+    const spanCache=new Map(),dotSpans=p=>{
+      if(!image||blankText(p.text)||!/[.…]{4,}/.test(p.text))return null;
+      if(spanCache.has(p))return spanCache.get(p);
+      const W=image.width,H=image.height,d=image.data,dark=(x,y)=>{const i=(y*W+x)*4;return d[i+3]>32&&d[i]*.299+d[i+1]*.587+d[i+2]*.114<160;};
+      const x0=Math.max(0,Math.floor(p.x*scale)),x1=Math.min(W,Math.ceil((p.x+p.w)*scale)),top=Math.max(0,Math.floor((p.baseline-p.h*.7)*scale)),mid=Math.round((p.baseline-p.h*.25)*scale),bot=Math.min(H-1,Math.ceil((p.baseline+2)*scale));
+      const printedDots=Math.max(...[...p.text.matchAll(/[.…]{4,}/g)].map(r=>r[0].length)),out=[];let run=null;
+      for(let x=x0;x<=x1;x++){
+        let up=false,low=false;
+        if(x<x1){for(let y=top;y<mid&&!up;y++)up=dark(x,y);for(let y=mid;y<=bot&&!low;y++)low=dark(x,y);}
+        if(x<x1&&!up){if(!run)run={a:x,b:x,blobs:0,prev:false};run.b=x;if(low&&!run.prev)run.blobs++;run.prev=low;continue;}
+        if(run&&run.blobs>=Math.max(3,Math.min(printedDots*.5,8))&&(run.b-run.a)/scale>=Math.max(10,p.h*.6))out.push({x:run.a/scale,w:(run.b-run.a+1)/scale,y:p.baseline});
+        run=null;
+      }
+      const result=out.length?out:null;spanCache.set(p,result);return result;
+    };
     const compatible=(p,l)=>{
       const runs=[...p.text.matchAll(/[._…]{4,}/g)];
       const expected=blankText(p.text)?p.w:Math.min(...runs.map(r=>r[0].length*p.h*(r[0][0]==='_'?.46:r[0][0]==='…'?.48:.16)));
-      return Math.abs(l.y-p.baseline)<4&&l.w>=expected*.45&&Math.min(l.x+l.w,p.x+p.w)-Math.max(l.x,p.x)>Math.min(l.w,p.w)*.65;
+      if(!(Math.abs(l.y-p.baseline)<4&&l.w>=expected*.45&&Math.min(l.x+l.w,p.x+p.w)-Math.max(l.x,p.x)>Math.min(l.w,p.w)*.65))return false;
+      if(blankText(p.text))return true;
+      // A text run with words and dots ("…คือหมายเลข......"): the rule must lie where the
+      // dots are, not under the words (their lower edge can look like a short dotted rule).
+      const measured=dotSpans(p);
+      if(measured)return measured.some(s=>Math.min(l.x+l.w,s.x+s.w+4)-Math.max(l.x,s.x-4)>=Math.min(20,s.w*.5));
+      const advance=c=>c==='_'?p.h*.46:c==='…'?p.h*.48:c==='.'?p.h*.16:0,chars=[...p.text];
+      const dots=chars.reduce((s,c)=>s+advance(c),0),letters=chars.filter(c=>!advance(c)&&!/[ัิ-ฺ็-๎]/u.test(c)).length;
+      const letter=letters?Math.max(0,p.w-dots)/letters:0,at=i=>p.x+chars.slice(0,i).reduce((x,c)=>x+(advance(c)||(/[ัิ-ฺ็-๎]/u.test(c)?0:letter)),0);
+      const slack=Math.max(12,p.h);
+      return [...p.text.matchAll(/[._…]{4,}/g)].some(r=>{const i=[...p.text.slice(0,r.index)].length,x0=at(i)-slack,x1=at(i+[...r[0]].length)+slack;return Math.min(l.x+l.w,x1)-Math.max(l.x,x0)>=l.w*.6;});
     };
     const matchesHint=l=>hints.some(p=>compatible(p,l));
     let candidatesLines=[...lines],shortCandidates=[];
@@ -166,6 +194,26 @@
       // pass when they describe the same empty native field.
       const overlaps=(a,l)=>Math.abs(a.y-l.y)<4&&Math.min(a.x+a.w,l.x+l.w)-Math.max(a.x,l.x)>Math.min(a.w,l.w)*.8;
       candidatesLines=candidatesLines.filter(l=>!l.verified&&!shortCandidates.some(a=>a.w>=l.w&&overlaps(a,l))).concat(shortCandidates.filter(l=>l.verified||!candidatesLines.some(a=>a.w>l.w&&overlaps(a,l))));
+    }
+    if(image){
+      // On a row whose text has words and dots, writing belongs over the dots only:
+      // cut each line back to the measured dot spans inside that text run, and add
+      // a line for a dot run no detected line covers.
+      const mixed=hints.map(p=>({p,spans:dotSpans(p)})).filter(m=>m.spans);
+      candidatesLines=candidatesLines.flatMap(l=>{
+        let pieces=[{a:l.x,b:l.x+l.w}];
+        for(const {p,spans} of mixed){
+          if(Math.abs(l.y-p.baseline)>=4||Math.min(l.x+l.w,p.x+p.w)<=Math.max(l.x,p.x))continue;
+          const keep=[{a:-Infinity,b:p.x},...spans.map(s=>({a:s.x-2,b:s.x+s.w+2})),{a:p.x+p.w,b:Infinity}];
+          pieces=pieces.flatMap(q=>keep.map(k=>({a:Math.max(q.a,k.a),b:Math.min(q.b,k.b)})).filter(q=>q.b-q.a>0));
+        }
+        if(pieces.length===1&&pieces[0].a===l.x&&pieces[0].b===l.x+l.w)return [l];
+        return pieces.filter(q=>q.b-q.a>=20).map(q=>({...l,x:q.a,w:q.b-q.a,...(q.b-q.a<56?{verified:true}:{})}));
+      });
+      for(const {p,spans} of mixed)for(const s of spans){
+        if(s.w<20||candidatesLines.some(l=>Math.abs(l.y-p.baseline)<4&&Math.min(l.x+l.w,s.x+s.w)-Math.max(l.x,s.x)>=s.w*.5))continue;
+        candidatesLines.push({x:s.x,y:p.baseline-1,w:s.w,segmented:true,kind:'dotted',verified:true,nativeBlank:true});
+      }
     }
     const footer=l=>image&&l.pale&&!matchesHint(l)&&(l.y>image.height/scale*.93||l.y>image.height/scale*.9&&l.w>image.width/scale*.8)&&printedParts.some(p=>p.baseline>l.y&&p.baseline-l.y<80);
     const usable=candidatesLines.filter(l=>!footer(l)&&(!l.pale||!hints.length||l.verified||matchesHint(l))&&(!l.segmented||!hints.length||matchesHint(l))&&!forms.some(r=>Math.abs(l.y-r.baseline)<Math.max(8,r.h*.8))&&!printedParts.some(p=>l.y>=p.baseline-p.h*.85&&l.y<=p.baseline+2&&Math.min(l.x+l.w,p.x+p.w)-Math.max(l.x,p.x)>Math.max(6,Math.min(l.w,p.w)*.1)));
